@@ -102,9 +102,6 @@ export function WizardStepDocuments() {
       }
     })
     updateDocuments([...documents, ...additions])
-    toast.success('Standard demo documents attached', {
-      description: `${additions.length} safe demo document${additions.length === 1 ? '' : 's'} added.`,
-    })
   }
 
   function handleUpload(files: File[]) {

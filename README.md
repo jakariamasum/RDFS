@@ -4,9 +4,9 @@
 planning relief campaigns, registering and verifying beneficiary households, tracking aid delivery
 and overseeing fraud risk. Built for the Ministry of Disaster Management & Relief.
 
-> **Stage:** Phase 13 complete (administration and system settings — user management, field officer assignments and statistics, the central role & permission matrix, the upgraded append-only audit trail, system settings and guarded demo data controls on top of the Phase 12 reporting center).
-> PostgreSQL / Prisma are still intentionally not wired. See
-> [`PROJECT_STATUS.md`](./PROJECT_STATUS.md),
+> **Stage:** Phase 16 — PostgreSQL migration readiness complete. The app remains on deterministic browser-local mock data; no PostgreSQL or Prisma backend is installed or connected.
+> See [`PROJECT_STATUS.md`](./PROJECT_STATUS.md), [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md), [`docs/REPOSITORY_INTERFACES.md`](./docs/REPOSITORY_INTERFACES.md), [`docs/DATABASE_SCHEMA.md`](./docs/DATABASE_SCHEMA.md), [`docs/API_CONTRACTS.md`](./docs/API_CONTRACTS.md), [`docs/BUSINESS_RULES.md`](./docs/BUSINESS_RULES.md), and [`docs/MIGRATION_TO_POSTGRESQL.md`](./docs/MIGRATION_TO_POSTGRESQL.md).
+> PostgreSQL / Prisma are intentionally not wired. See
 > [`docs/PHASE_13_ADMINISTRATION_SETTINGS.md`](./docs/PHASE_13_ADMINISTRATION_SETTINGS.md),
 > [`docs/PHASE_12_REPORTING_ANALYTICS.md`](./docs/PHASE_12_REPORTING_ANALYTICS.md),
 > [`docs/PHASE_11_COMPLAINT_NOTIFICATIONS.md`](./docs/PHASE_11_COMPLAINT_NOTIFICATIONS.md),

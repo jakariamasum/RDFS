@@ -1,6 +1,7 @@
 import { DEMO_PASSWORD } from '@/lib/constants/app'
 import { DEMO_ACCOUNTS, isDemoAccountEmail } from '@/lib/constants/demo-accounts'
 import { repositories } from '@/lib/repositories'
+import { sessionStore, type StoredSession } from '@/lib/repositories/mock/storage'
 import type { User, UUID } from '@/lib/types'
 import { auditService } from './audit.service'
 import { ServiceError } from './errors'
@@ -15,6 +16,19 @@ import { ServiceError } from './errors'
  * `Actor` shapes.
  */
 export const authService = {
+  /** Demo-only browser session adapter; replace with server-managed sessions later. */
+  readDemoSession(): StoredSession | null {
+    return sessionStore.read()
+  },
+
+  writeDemoSession(session: StoredSession): void {
+    sessionStore.write(session)
+  },
+
+  clearDemoSession(): void {
+    sessionStore.clear()
+  },
+
   async listDemoAccounts(): Promise<User[]> {
     const users = await repositories.users.findAll()
     return DEMO_ACCOUNTS.map((definition) =>

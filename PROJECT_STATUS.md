@@ -1,12 +1,31 @@
 # Project Status — ReliefCare
 
+## Phase 16 — PostgreSQL migration readiness ✅ complete
+
+Readiness and architecture documentation added without introducing PostgreSQL/Prisma or replacing the mock implementation. The app still composes `mockRepositories` behind typed async contracts; demo collections remain browser-local under the `rdfps:v12:*` namespace with deterministic seed/reset behavior. UI components use domain services; auth session storage is now reached through `authService` instead of a direct mock adapter import in the React provider.
+
+Deliverables: `docs/ARCHITECTURE.md`, `docs/DATABASE_SCHEMA.md`, `docs/REPOSITORY_INTERFACES.md`, `docs/API_CONTRACTS.md`, `docs/MIGRATION_TO_POSTGRESQL.md`, and `docs/BUSINESS_RULES.md`. The schema, API and migration material is a proposal only. Critical distribution, entitlement, inventory ledger and audit atomicity plus database uniqueness requirements are specified. No live database, schema, API, server authentication, data import, or backend cutover was performed; see the migration guide for remaining work.
+
+
 _Relief Distribution and Transparency Management System_
 
-_Last updated: Phase 13 completion_
+_Last updated: Phase 14 completion_
 
 ## Current phase
 
-**Phase 13 — Administration and system settings** ✅ complete
+**Phase 14 — End-to-end application integration** ✅ complete
+
+Existing campaign, application, verification, eligibility, distribution, fraud, complaints, inventory,
+notifications, audit and reporting services are connected through shared repositories and derived
+views. Critical distribution and stock operations preserve their transactional boundaries. Stock
+reduction and distribution completion now generate in-app warnings for active administrators when
+an item crosses into low stock; the alert links directly to the affected inventory record and is
+only emitted on a healthy-to-low transition.
+
+Phase 14 verification: `pnpm exec tsc --noEmit` and `git diff --check` pass. The application remains
+browser-local demo data (`rdfps:v12:*`); this integration does not claim production persistence.
+
+## Earlier phase — Phase 13 administration and system settings
 
 Phase 13 delivers the full administration module:
 
