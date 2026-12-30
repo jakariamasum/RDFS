@@ -39,6 +39,8 @@ import {
 import { repositories } from '@/lib/repositories'
 import { generateId } from '@/lib/utils/id'
 import { auditService, type Actor } from './audit.service'
+import { fraudService } from './fraud.service'
+import { dispatchNotificationToUsers } from './notification.service'
 import { requirePermission } from './authorization'
 import { ServiceError } from './errors'
 import {
@@ -56,6 +58,37 @@ const DAY = 86_400_000
 
 function nowIso(): string {
   return new Date().toISOString()
+}
+
+export async function notifyLowStockTransition(
+  previousAvailable: number,
+  availableAfter: number,
+  item: InventoryItem,
+  actor: Actor,
+): Promise<void> {
+  if (
+    previousAvailable <= item.reorderLevel ||
+    availableAfter > item.reorderLevel ||
+    item.status !== 'ACTIVE'
+  ) {
+    return
+  }
+
+  const administrators = (await repositories.users.findAll())
+    .filter((user) => user.isActive && user.role === 'ADMIN')
+    .map((user) => user.id)
+
+  if (administrators.length === 0) return
+
+  await dispatchNotificationToUsers(administrators, {
+    category: 'SYSTEM',
+    title: `${item.name} reached its reorder level`,
+    message: `${item.sku} now has ${availableAfter} ${item.unit} available (reorder level: ${item.reorderLevel}). The stock change was recorded by ${actor.name}.`,
+    severity: 'WARNING',
+    href: `/inventory/${item.id}`,
+    related: { type: 'INVENTORY', id: item.id, label: item.name, href: `/inventory/${item.id}` },
+    source: `inventory:low-stock:${item.id}:${item.updatedAt}`,
+  })
 }
 
 function normalize(value: string | null | undefined): string {
@@ -788,6 +821,7 @@ export const inventoryService = {
           entityId: result.item.id,
           summary: `Received ${result.transaction.quantity} ${result.item.unit} of ${result.item.name} (${result.item.sku}) into ${result.item.warehouse} — ${result.transaction.reason}`,
         })
+        await fraudService.evaluateBusinessEvent()
         return result
       })
   },
@@ -872,6 +906,13 @@ export const inventoryService = {
           entityId: result.item.id,
           summary: `Adjusted stock for ${result.item.name} (${result.item.sku}) from ${result.transaction.previousQuantity} to ${result.transaction.newQuantity} ${result.item.unit} — ${result.transaction.reason}`,
         })
+        await notifyLowStockTransition(
+          result.transaction.previousQuantity,
+          result.transaction.newQuantity,
+          result.item,
+          actor,
+        )
+        await fraudService.evaluateBusinessEvent()
         return result
       })
   },
@@ -985,6 +1026,13 @@ export const inventoryService = {
           entityId: result.source.id,
           summary: `Transferred ${quantity} ${result.source.unit} of ${result.source.name} from ${result.source.warehouse} to ${result.destination.warehouse} (${result.transactions[0].reference})`,
         })
+        await notifyLowStockTransition(
+          result.transactions[0].previousQuantity,
+          result.transactions[0].newQuantity,
+          result.source,
+          actor,
+        )
+        await fraudService.evaluateBusinessEvent()
         return result
       })
   },
@@ -1039,9 +1087,17 @@ export const inventoryService = {
           action: 'UPDATE',
           entityType: 'InventoryItem',
           entityId: result.item.id,
-          summary: `Reserved ${quantity} ${result.item.unit} of ${result.item.name} (${result.item.sku}) — ${result.transaction.reason}`,
+          summary: `Reserved ${result.transaction.quantity} ${result.item.unit} of ${result.item.name} (${result.item.sku}) — ${result.transaction.reason}`,
         })
+        await notifyLowStockTransition(
+          result.transaction.previousQuantity,
+          result.transaction.newQuantity,
+          result.item,
+          actor,
+        )
+        await fraudService.evaluateBusinessEvent()
         return result
+
       })
   },
 
@@ -1093,6 +1149,7 @@ export const inventoryService = {
           entityId: result.item.id,
           summary: `Released ${quantity} ${result.item.unit} of reserved stock for ${result.item.name} (${result.item.sku}) — ${result.transaction.reason}`,
         })
+        await fraudService.evaluateBusinessEvent()
         return result
       })
   },
@@ -1146,6 +1203,13 @@ export const inventoryService = {
           entityId: result.item.id,
           summary: `Distributed ${quantity} ${result.item.unit} of ${result.item.name} (${result.item.sku}) — ${result.transaction.reason}`,
         })
+        await notifyLowStockTransition(
+          result.transaction.previousQuantity,
+          result.transaction.newQuantity,
+          result.item,
+          actor,
+        )
+        await fraudService.evaluateBusinessEvent()
         return result
       })
   },

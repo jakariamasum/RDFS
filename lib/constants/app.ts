@@ -11,8 +11,8 @@ export const DATA_VERSION = 'v12'
 export const SEED_VERSION = 'v12.0.0'
 export const STORAGE_NAMESPACE = 'rdfps'
 
-export const APP_VERSION = '1.13.0'
-export const APP_RELEASE = 'Phase 13 — Administration & system settings'
+export const APP_VERSION = '1.14.0'
+export const APP_RELEASE = 'Phase 14 — End-to-end application integration'
 
 export const SIDEBAR_COOKIE = 'reliefcare.sidebar'
 

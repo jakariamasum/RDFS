@@ -4,7 +4,7 @@
 planning relief campaigns, registering and verifying beneficiary households, tracking aid delivery
 and overseeing fraud risk. Built for the Ministry of Disaster Management & Relief.
 
-> **Stage:** Phase 13 complete (administration and system settings — user management, field officer assignments and statistics, the central role & permission matrix, the upgraded append-only audit trail, system settings and guarded demo data controls on top of the Phase 12 reporting center).
+> **Stage:** Phase 14 complete (end-to-end integration across campaign intake, beneficiary verification, eligibility, distribution, inventory, fraud, complaints, notifications, audit and reporting).
 > PostgreSQL / Prisma are still intentionally not wired. See
 > [`PROJECT_STATUS.md`](./PROJECT_STATUS.md),
 > [`docs/PHASE_13_ADMINISTRATION_SETTINGS.md`](./docs/PHASE_13_ADMINISTRATION_SETTINGS.md),

@@ -46,6 +46,7 @@ import {
   type ApplicationFormValues,
 } from '@/lib/validations/application'
 import { auditService, type Actor } from './audit.service'
+import { fraudService } from './fraud.service'
 import { dispatchNotification } from './notification.service'
 import {
   getAssignedCampaignIds,
@@ -663,6 +664,7 @@ export const applicationService = {
 
     if (mode === 'submit') {
       await applicationStatusNotification(saved, 'SUBMITTED', campaign.title)
+      await fraudService.evaluateBusinessEvent()
     }
 
     return saved
@@ -713,6 +715,7 @@ export const applicationService = {
       summary: `Submitted application ${updated.code} for ${updated.personal.fullName} (${campaign.code})`,
     })
     await applicationStatusNotification(updated, 'SUBMITTED', campaign.title)
+    await fraudService.evaluateBusinessEvent()
     return updated
   },
 
@@ -787,6 +790,7 @@ export const applicationService = {
       summary: `Application ${updated.code}: ${APPLICATION_STATUS_META[application.status].label} → ${APPLICATION_STATUS_META[to].label}${cleanNote ? ` — ${cleanNote}` : ''}`,
     })
     await applicationStatusNotification(updated, to, campaign?.title ?? 'the relief campaign')
+    await fraudService.evaluateBusinessEvent()
     return updated
   },
 
