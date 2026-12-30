@@ -4,12 +4,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { useSWRConfig } from 'swr'
 
 import { DEMO_PASSWORD } from '@/lib/constants/app'
-import { sessionStore, type StoredSession } from '@/lib/repositories/mock/storage'
 import { authService, demoService } from '@/lib/services'
 import type { Actor } from '@/lib/services'
 import type { User } from '@/lib/types'
 
 type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated'
+type StoredSession = NonNullable<ReturnType<typeof authService.readDemoSession>>
 
 interface AuthContextValue {
   user: User | null
@@ -34,7 +34,7 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { mutate: globalMutate } = useSWRConfig()
   const [user, setUser] = useState<User | null>(null)
-  const [session, setSession] = useState<StoredSession | null>(null)
+  const [session, setSession] = useState<ReturnType<typeof authService.readDemoSession>>(null)
   const [status, setStatus] = useState<AuthStatus>('loading')
 
   const clearQueryCache = useCallback(async () => {
@@ -43,7 +43,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let cancelled = false
-    const stored = sessionStore.read()
+    const stored = authService.readDemoSession()
     if (!stored) {
       setStatus('unauthenticated')
       return
@@ -57,14 +57,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setUser(found)
           setStatus('authenticated')
         } else {
-          sessionStore.clear()
+          authService.clearDemoSession()
           setSession(null)
           setStatus('unauthenticated')
         }
       })
       .catch(() => {
         if (!cancelled) {
-          sessionStore.clear()
+          authService.clearDemoSession()
           setSession(null)
           setStatus('unauthenticated')
         }
@@ -81,7 +81,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         userId: authenticated.id,
         signedInAt: new Date().toISOString(),
       }
-      sessionStore.write(nextSession)
+      authService.writeDemoSession(nextSession)
       await clearQueryCache()
       setSession(nextSession)
       setUser(authenticated)
@@ -95,7 +95,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (user) {
       await authService.signOut(user).catch(() => undefined)
     }
-    sessionStore.clear()
+    authService.clearDemoSession()
     await clearQueryCache()
     setSession(null)
     setUser(null)
@@ -115,14 +115,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           userId: nextUser.id,
           signedInAt: new Date().toISOString(),
         }
-        sessionStore.write(nextSession)
+        authService.writeDemoSession(nextSession)
         await clearQueryCache()
         setSession(nextSession)
         setUser(nextUser)
         setStatus('authenticated')
         return nextUser
       } catch (error) {
-        sessionStore.clear()
+        authService.clearDemoSession()
         setSession(null)
         setUser(null)
         setStatus('unauthenticated')
@@ -147,7 +147,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       userId: refreshed.id,
       signedInAt: new Date().toISOString(),
     }
-    sessionStore.write(nextSession)
+    authService.writeDemoSession(nextSession)
     await clearQueryCache()
     setSession(nextSession)
     setUser(refreshed)
