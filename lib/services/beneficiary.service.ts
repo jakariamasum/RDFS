@@ -262,13 +262,14 @@ export const beneficiaryService = {
   async create(values: BeneficiaryFormValues, actor: Actor): Promise<Beneficiary> {
     requirePermission(actor, 'beneficiaries.manage', 'register beneficiaries')
     const existing = await repositories.beneficiaries.findAll()
-    if (existing.some((item) => item.nid === values.nid.trim())) {
+    const nid = values.nid.trim()
+    const birthRegistrationNumber = values.birthRegistrationNumber.trim()
+    if (nid && existing.some((item) => item.nid === nid)) {
       throw new ServiceError('A beneficiary with this NID already exists. Search by NID before registering.')
     }
     if (
-      existing.some(
-        (item) => item.birthRegistrationNumber === values.birthRegistrationNumber.trim(),
-      )
+      birthRegistrationNumber &&
+      existing.some((item) => item.birthRegistrationNumber === birthRegistrationNumber)
     ) {
       throw new ServiceError(
         'A beneficiary with this birth registration number already exists. Search the registry before registering.',
@@ -289,16 +290,17 @@ export const beneficiaryService = {
     const existingBeneficiary = await repositories.beneficiaries.findById(id)
     if (!existingBeneficiary) throw new ServiceError('This beneficiary record no longer exists.')
     const all = await repositories.beneficiaries.findAll()
-    if (existingBeneficiary.nid !== values.nid.trim()) {
-      if (all.some((item) => item.id !== id && item.nid === values.nid.trim())) {
+    const nid = values.nid.trim()
+    const birthRegistrationNumber = values.birthRegistrationNumber.trim()
+    if (nid && existingBeneficiary.nid !== nid) {
+      if (all.some((item) => item.id !== id && item.nid === nid)) {
         throw new ServiceError('Another beneficiary is already registered with this NID.')
       }
     }
     if (
-      existingBeneficiary.birthRegistrationNumber !== values.birthRegistrationNumber.trim() &&
-      all.some(
-        (item) => item.id !== id && item.birthRegistrationNumber === values.birthRegistrationNumber.trim(),
-      )
+      birthRegistrationNumber &&
+      existingBeneficiary.birthRegistrationNumber !== birthRegistrationNumber &&
+      all.some((item) => item.id !== id && item.birthRegistrationNumber === birthRegistrationNumber)
     ) {
       throw new ServiceError(
         'Another beneficiary is already registered with this birth registration number.',

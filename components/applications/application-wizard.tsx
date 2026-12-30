@@ -196,10 +196,7 @@ export function ApplicationWizard({
   return (
     <form
       noValidate
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (isReviewStep) void handleSubmitApplication()
-      }}
+      onSubmit={(event) => event.preventDefault()}
       className="space-y-5"
     >
       <FormProvider {...form}>
@@ -302,7 +299,11 @@ export function ApplicationWizard({
                 <ArrowRight aria-hidden="true" />
               </Button>
             ) : (
-              <Button type="submit" disabled={savingMode !== null}>
+              <Button
+                type="button"
+                onClick={() => void handleSubmitApplication()}
+                disabled={savingMode !== null}
+              >
                 {savingMode === 'submit' ? (
                   <Loader2 className="animate-spin" aria-hidden="true" />
                 ) : (

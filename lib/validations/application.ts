@@ -45,11 +45,11 @@ export const applicationFormSchema = z
       nid: z
         .string()
         .trim()
-        .regex(/^(\d{10}|\d{13}|\d{17})$/, 'NID must be 10, 13 or 17 digits'),
+        .refine((value) => !value || /^(\d{10}|\d{13}|\d{17})$/.test(value), 'NID must be 10, 13 or 17 digits'),
       birthRegistrationNumber: z
         .string()
         .trim()
-        .regex(/^\d{10,20}$/, 'Birth registration number must be 10–20 digits'),
+        .refine((value) => !value || /^\d{10,20}$/.test(value), 'Birth registration number must be 10–20 digits'),
       photographUrl: z.string().max(900_000).nullable().optional(),
     }),
     household: z.object({
@@ -105,6 +105,13 @@ export const applicationFormSchema = z
       .max(12, 'Attach up to 12 documents'),
   })
   .superRefine((value, ctx) => {
+    if (!value.personal.nid && !value.personal.birthRegistrationNumber) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['personal', 'nid'],
+        message: 'Enter an NID or birth registration number',
+      })
+    }
     if (value.beneficiaryMode === 'existing' && !value.beneficiaryId) {
       ctx.addIssue({
         code: 'custom',

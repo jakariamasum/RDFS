@@ -30,11 +30,11 @@ export const beneficiaryFormSchema = z
     nid: z
       .string()
       .trim()
-      .regex(/^(\d{10}|\d{13}|\d{17})$/, 'NID must be 10, 13 or 17 digits'),
+      .refine((value) => !value || /^(\d{10}|\d{13}|\d{17})$/.test(value), 'NID must be 10, 13 or 17 digits'),
     birthRegistrationNumber: z
       .string()
       .trim()
-      .regex(/^\d{10,20}$/, 'Birth registration number must be 10–20 digits'),
+      .refine((value) => !value || /^\d{10,20}$/.test(value), 'Birth registration number must be 10–20 digits'),
     phone: bdPhoneSchema,
     gender: z.enum(GENDERS),
     dateOfBirth: dateOfBirthSchema,
@@ -89,6 +89,13 @@ export const beneficiaryFormSchema = z
       .or(z.literal('')),
   })
   .superRefine((value, ctx) => {
+    if (!value.nid && !value.birthRegistrationNumber) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['nid'],
+        message: 'Enter an NID or birth registration number',
+      })
+    }
     if (value.childrenCount > value.householdSize) {
       ctx.addIssue({
         code: 'custom',
