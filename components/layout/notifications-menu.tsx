@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useServiceQuery } from '@/hooks/use-service-query'
+import { NOTIFICATION_CATEGORY_META, NOTIFICATION_CHANNEL_META } from '@/lib/constants/notifications'
 import { getErrorMessage, notificationService } from '@/lib/services'
 import { formatRelativeTime } from '@/lib/utils/format'
 import { cn } from '@/lib/utils'
@@ -103,7 +104,11 @@ export function NotificationsMenu() {
               <DropdownMenuItem
                 key={notification.id}
                 onClick={() =>
-                  handleNotificationClick(notification.id, notification.href, notification.read)
+                  handleNotificationClick(
+                    notification.id,
+                    notification.href ?? notification.related?.href ?? null,
+                    notification.read,
+                  )
                 }
                 className="items-start gap-2.5 px-2.5 py-2.5 whitespace-normal"
               >
@@ -116,20 +121,39 @@ export function NotificationsMenu() {
                 />
                 <span className="min-w-0 flex-1 space-y-0.5">
                   <span className="flex items-baseline justify-between gap-2">
-                    <span className="text-[13px] leading-snug font-medium text-foreground">
-                      {notification.title}
+                    <span className="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+                      {NOTIFICATION_CATEGORY_META[notification.category].label}
                     </span>
                     <span className="shrink-0 text-[11px] text-muted-foreground">
                       {formatRelativeTime(notification.createdAt)}
                     </span>
                   </span>
+                  <span className="block text-[13px] leading-snug font-medium text-foreground">
+                    {notification.title}
+                  </span>
                   <span className="block text-xs leading-relaxed text-muted-foreground">
                     {notification.message}
                   </span>
+                  {notification.channels.some((channel) => channel !== 'IN_APP') && (
+                    <span className="block text-[10px] text-muted-foreground">
+                      {notification.channels
+                        .filter((channel) => channel !== 'IN_APP')
+                        .map((channel) => `${NOTIFICATION_CHANNEL_META[channel].label} (simulated)`)
+                        .join(' · ')}
+                    </span>
+                  )}
                 </span>
               </DropdownMenuItem>
             ))
           )}
+        </div>
+        <div className="border-t border-border p-1">
+          <DropdownMenuItem
+            onClick={() => router.push('/notifications')}
+            className="justify-center text-xs font-medium text-primary"
+          >
+            View all notifications
+          </DropdownMenuItem>
         </div>
       </DropdownMenuContent>
     </DropdownMenu>

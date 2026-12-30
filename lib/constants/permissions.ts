@@ -1,4 +1,4 @@
-import type { Role } from '@/lib/types'
+import type { PermissionAction, PermissionMatrixModule, Role } from '@/lib/types'
 
 export type Permission =
   | 'profile.view'
@@ -20,17 +20,32 @@ export type Permission =
   | 'duplicates.view'
   | 'duplicates.review'
   | 'verification.view'
+  | 'verification.manage'
+  | 'verification.submit'
   | 'eligibility.view'
+  | 'eligibility.assess'
+  | 'eligibility.override'
   | 'distribution.view'
+  | 'distribution.manage'
+  | 'distribution.review'
   | 'inventory.view'
+  | 'inventory.manage'
+  | 'inventory.adjust'
+  | 'inventory.transfer'
   | 'packages.view'
+  | 'packages.manage'
   | 'fraud.view'
+  | 'fraud.manage'
   | 'complaints.view'
+  | 'complaints.manage'
   | 'reports.view'
   | 'fieldOfficers.view'
+  | 'fieldOfficers.manage'
   | 'users.view'
+  | 'users.manage'
   | 'activity.view'
   | 'settings.view'
+  | 'settings.manage'
   | 'portal.view'
   | 'designSystem.view'
   | 'demo.reset'
@@ -63,17 +78,32 @@ const ADMIN_PERMISSIONS: Permission[] = [
   'duplicates.view',
   'duplicates.review',
   'verification.view',
+  'verification.manage',
+  'verification.submit',
   'eligibility.view',
+  'eligibility.assess',
+  'eligibility.override',
   'distribution.view',
+  'distribution.manage',
+  'distribution.review',
   'inventory.view',
+  'inventory.manage',
+  'inventory.adjust',
+  'inventory.transfer',
   'packages.view',
+  'packages.manage',
   'fraud.view',
+  'fraud.manage',
   'complaints.view',
+  'complaints.manage',
   'reports.view',
   'fieldOfficers.view',
+  'fieldOfficers.manage',
   'users.view',
+  'users.manage',
   'activity.view',
   'settings.view',
+  'settings.manage',
   'designSystem.view',
   'demo.reset',
 ]
@@ -96,7 +126,10 @@ const FIELD_OFFICER_PERMISSIONS: Permission[] = [
   'documents.manage',
   'duplicates.view',
   'verification.view',
+  'verification.submit',
   'distribution.view',
+  'distribution.manage',
+  'reports.view',
 ]
 
 /**
@@ -131,17 +164,32 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'duplicates.view': 'View duplicate detection results',
   'duplicates.review': 'Review and clear potential duplicate matches',
   'verification.view': 'View field verification',
-  'eligibility.view': 'View eligibility rules',
+  'verification.manage': 'Assign verification work, set deadlines and review reports',
+  'verification.submit': 'Conduct field verification and submit reports',
+  'eligibility.view': 'View eligibility assessments',
+  'eligibility.assess': 'Run eligibility assessments',
+  'eligibility.override': 'Override eligibility with a recorded reason',
   'distribution.view': 'View distributions',
+  'distribution.manage': 'Confirm, complete and cancel distributions',
+  'distribution.review': 'Flag distributions for review and return them to the workflow',
   'inventory.view': 'View inventory',
+  'inventory.manage': 'Add and edit inventory items',
+  'inventory.adjust': 'Receive stock and record stock adjustments',
+  'inventory.transfer': 'Transfer stock between storage locations',
   'packages.view': 'View relief packages',
+  'packages.manage': 'Create, edit and enable or disable relief packages',
   'fraud.view': 'View fraud monitoring',
+  'fraud.manage': 'Run fraud rules and investigate fraud alerts',
   'complaints.view': 'View complaints',
+  'complaints.manage': 'Assign, investigate and resolve complaints',
   'reports.view': 'View reports',
   'fieldOfficers.view': 'View field officers',
+  'fieldOfficers.manage': 'Edit officer coverage, status and campaign assignments',
   'users.view': 'View users',
+  'users.manage': 'Create, edit, assign roles, deactivate and reset users',
   'activity.view': 'View audit logs',
   'settings.view': 'View settings',
+  'settings.manage': 'Edit system settings',
   'portal.view': 'Use the beneficiary portal',
   'designSystem.view': 'View the design system',
   'demo.reset': 'Reset demo data',
@@ -150,10 +198,236 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
 export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   ADMIN: 'Full demonstration access across every workspace module.',
   FIELD_OFFICER:
-    'Assigned campaigns only, their beneficiaries, relief applications, document uploads, field verification and authorised distribution features.',
+    'Assigned campaigns only, their beneficiaries, relief applications, document uploads, field verification, authorised distribution features and reports scoped to assigned campaigns.',
   BENEFICIARY:
     'Personal profile, own applications, notifications, complaints and distribution history only.',
 }
+
+export const PERMISSION_ACTION_LABELS: Record<PermissionAction, string> = {
+  view: 'View',
+  create: 'Create',
+  edit: 'Edit',
+  delete: 'Delete',
+  approve: 'Approve',
+  manage: 'Manage',
+}
+
+/**
+ * Module → permission catalogue behind the administration permission matrix.
+ * The allowed role cells are derived from `ROLE_PERMISSIONS`, so the matrix can
+ * never drift from the policy that guards navigation, routes and services.
+ */
+const PERMISSION_MODULE_CONFIG: Array<{
+  id: string
+  label: string
+  description: string
+  permissions: Array<{ permission: Permission; action: PermissionAction }>
+}> = [
+  {
+    id: 'profile',
+    label: 'Profile',
+    description: 'Personal account details and demo session.',
+    permissions: [{ permission: 'profile.view', action: 'view' }],
+  },
+  {
+    id: 'dashboard',
+    label: 'Dashboard',
+    description: 'Operational overview and workspace KPIs.',
+    permissions: [{ permission: 'dashboard.view', action: 'view' }],
+  },
+  {
+    id: 'campaigns',
+    label: 'Campaigns',
+    description: 'Plan, fund, staff and track relief campaigns.',
+    permissions: [
+      { permission: 'campaigns.view', action: 'view' },
+      { permission: 'campaigns.manage', action: 'manage' },
+      { permission: 'campaigns.changeStatus', action: 'approve' },
+      { permission: 'campaigns.cancel', action: 'delete' },
+    ],
+  },
+  {
+    id: 'beneficiaries',
+    label: 'Beneficiaries',
+    description: 'Household registry and verification status.',
+    permissions: [
+      { permission: 'beneficiaries.view', action: 'view' },
+      { permission: 'beneficiaries.manage', action: 'edit' },
+      { permission: 'beneficiaries.verify', action: 'approve' },
+      { permission: 'beneficiaries.delete', action: 'delete' },
+    ],
+  },
+  {
+    id: 'applications',
+    label: 'Applications',
+    description: 'Relief applications and review decisions.',
+    permissions: [
+      { permission: 'applications.view', action: 'view' },
+      { permission: 'applications.manage', action: 'edit' },
+      { permission: 'applications.review', action: 'approve' },
+    ],
+  },
+  {
+    id: 'documents',
+    label: 'Documents',
+    description: 'Supporting documents and verification.',
+    permissions: [
+      { permission: 'documents.view', action: 'view' },
+      { permission: 'documents.manage', action: 'edit' },
+      { permission: 'documents.verify', action: 'approve' },
+    ],
+  },
+  {
+    id: 'duplicates',
+    label: 'Duplicate detection',
+    description: 'Potential duplicate matches and review decisions.',
+    permissions: [
+      { permission: 'duplicates.view', action: 'view' },
+      { permission: 'duplicates.review', action: 'approve' },
+    ],
+  },
+  {
+    id: 'verification',
+    label: 'Field verification',
+    description: 'Field visit assignments, reports and reviews.',
+    permissions: [
+      { permission: 'verification.view', action: 'view' },
+      { permission: 'verification.manage', action: 'manage' },
+      { permission: 'verification.submit', action: 'create' },
+    ],
+  },
+  {
+    id: 'eligibility',
+    label: 'Eligibility',
+    description: 'Eligibility assessments and overrides.',
+    permissions: [
+      { permission: 'eligibility.view', action: 'view' },
+      { permission: 'eligibility.assess', action: 'create' },
+      { permission: 'eligibility.override', action: 'approve' },
+    ],
+  },
+  {
+    id: 'distribution',
+    label: 'Distribution',
+    description: 'Relief handovers, receipts and workflow review.',
+    permissions: [
+      { permission: 'distribution.view', action: 'view' },
+      { permission: 'distribution.manage', action: 'manage' },
+      { permission: 'distribution.review', action: 'approve' },
+    ],
+  },
+  {
+    id: 'inventory',
+    label: 'Inventory',
+    description: 'Stock on hand, ledger and stock transfers.',
+    permissions: [
+      { permission: 'inventory.view', action: 'view' },
+      { permission: 'inventory.manage', action: 'edit' },
+      { permission: 'inventory.adjust', action: 'edit' },
+      { permission: 'inventory.transfer', action: 'manage' },
+    ],
+  },
+  {
+    id: 'packages',
+    label: 'Relief packages',
+    description: 'Standard package definitions and availability.',
+    permissions: [
+      { permission: 'packages.view', action: 'view' },
+      { permission: 'packages.manage', action: 'manage' },
+    ],
+  },
+  {
+    id: 'fraud',
+    label: 'Fraud monitoring',
+    description: 'Fraud rules, alerts and investigations.',
+    permissions: [
+      { permission: 'fraud.view', action: 'view' },
+      { permission: 'fraud.manage', action: 'manage' },
+    ],
+  },
+  {
+    id: 'complaints',
+    label: 'Complaints',
+    description: 'Beneficiary grievances, investigations and resolutions.',
+    permissions: [
+      { permission: 'complaints.view', action: 'view' },
+      { permission: 'complaints.manage', action: 'manage' },
+    ],
+  },
+  {
+    id: 'reports',
+    label: 'Reports',
+    description: 'Reporting and analytics centre.',
+    permissions: [{ permission: 'reports.view', action: 'view' }],
+  },
+  {
+    id: 'field-officers',
+    label: 'Field officers',
+    description: 'Officer coverage, campaign assignments and work status.',
+    permissions: [
+      { permission: 'fieldOfficers.view', action: 'view' },
+      { permission: 'fieldOfficers.manage', action: 'manage' },
+    ],
+  },
+  {
+    id: 'users',
+    label: 'User management',
+    description: 'Workspace accounts, roles and access status.',
+    permissions: [
+      { permission: 'users.view', action: 'view' },
+      { permission: 'users.manage', action: 'manage' },
+    ],
+  },
+  {
+    id: 'audit-logs',
+    label: 'Audit logs',
+    description: 'Immutable workspace audit trail.',
+    permissions: [{ permission: 'activity.view', action: 'view' }],
+  },
+  {
+    id: 'settings',
+    label: 'System settings',
+    description: 'Workspace configuration and preferences.',
+    permissions: [
+      { permission: 'settings.view', action: 'view' },
+      { permission: 'settings.manage', action: 'manage' },
+    ],
+  },
+  {
+    id: 'portal',
+    label: 'Beneficiary portal',
+    description: 'Personal household support portal.',
+    permissions: [{ permission: 'portal.view', action: 'view' }],
+  },
+  {
+    id: 'design-system',
+    label: 'Design system',
+    description: 'ReliefCare UI tokens and shared components.',
+    permissions: [{ permission: 'designSystem.view', action: 'view' }],
+  },
+  {
+    id: 'demo-data',
+    label: 'Demo data',
+    description: 'Reset and restore the browser-local demonstration dataset.',
+    permissions: [{ permission: 'demo.reset', action: 'delete' }],
+  },
+]
+
+export const PERMISSION_MATRIX: PermissionMatrixModule[] = PERMISSION_MODULE_CONFIG.map((module) => ({
+  id: module.id,
+  label: module.label,
+  description: module.description,
+  entries: module.permissions.map(({ permission, action }) => ({
+    permission,
+    label: PERMISSION_LABELS[permission],
+    action,
+    allowed: {
+      ADMIN: hasPermission('ADMIN', permission),
+      FIELD_OFFICER: hasPermission('FIELD_OFFICER', permission),
+      BENEFICIARY: hasPermission('BENEFICIARY', permission),
+    },
+  })),
+}))
 
 export function hasPermission(role: Role | undefined | null, permission: Permission): boolean {
   if (!role) return false
@@ -194,6 +468,7 @@ const ROUTE_PERMISSIONS: Record<string, Permission[]> = {
   '/activity': ['activity.view'],
   '/settings': ['settings.view'],
   '/portal': ['portal.view'],
+  '/notifications': ['profile.view'],
   '/design-system': ['designSystem.view'],
 }
 

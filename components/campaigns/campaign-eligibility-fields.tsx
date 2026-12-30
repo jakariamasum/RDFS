@@ -29,14 +29,41 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 }
 
 const TOGGLES: Array<{
-  key: 'requireVerifiedHousehold' | 'requireApprovedApplication' | 'excludeOpenFraudAlerts'
+  key:
+    | 'requireVerifiedHousehold'
+    | 'requireApprovedApplication'
+    | 'excludeOpenFraudAlerts'
+    | 'requireAffectedArea'
+    | 'requireVerifiedApplication'
+    | 'requireRequiredDocuments'
+    | 'requireNoConfirmedDuplicate'
   label: string
   description: string
 }> = [
   {
+    key: 'requireAffectedArea',
+    label: 'Beneficiary resides in an affected area',
+    description: 'The household address must fall within the campaign wards, villages or union.',
+  },
+  {
+    key: 'requireVerifiedApplication',
+    label: 'Require a verified application',
+    description: 'A field officer must have submitted an accepted verification report for the application.',
+  },
+  {
     key: 'requireVerifiedHousehold',
     label: 'Require household verification',
     description: 'Only households marked verified by a field officer can qualify.',
+  },
+  {
+    key: 'requireRequiredDocuments',
+    label: 'Require identity and photograph documents',
+    description: 'A national ID (or birth certificate) and a photograph must be on file and not rejected.',
+  },
+  {
+    key: 'requireNoConfirmedDuplicate',
+    label: 'Restrict confirmed duplicates',
+    description: 'A confirmed duplicate match blocks automatic approval until an administrator reviews it.',
   },
   {
     key: 'requireApprovedApplication',

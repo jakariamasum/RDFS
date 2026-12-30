@@ -50,7 +50,9 @@ import {
 import { formatBdt, toIsoDate } from '@/lib/utils/format'
 import type { CampaignFormValues, EligibilityRulesFormValues } from '@/lib/validations/campaign'
 import { auditService, type Actor } from './audit.service'
+import { dispatchNotification } from './notification.service'
 import { requirePermission } from './authorization'
+import { distributionService } from './distribution.service'
 import { evaluateBeneficiaryEligibility } from './eligibility.service'
 import { PermissionError, ServiceError } from './errors'
 
@@ -96,6 +98,10 @@ function validateEligibilityRules(rules: CampaignEligibilityRules): CampaignElig
     excludeOpenFraudAlerts: Boolean(rules.excludeOpenFraudAlerts),
     minHouseholdSize: rules.minHouseholdSize,
     maxHouseholdSize: rules.maxHouseholdSize,
+    requireAffectedArea: Boolean(rules.requireAffectedArea),
+    requireVerifiedApplication: Boolean(rules.requireVerifiedApplication),
+    requireRequiredDocuments: Boolean(rules.requireRequiredDocuments),
+    requireNoConfirmedDuplicate: Boolean(rules.requireNoConfirmedDuplicate),
   }
 }
 
@@ -164,20 +170,21 @@ async function validateStaffing(coordinatorId: UUID, assignedOfficerIds: UUID[])
   return users
 }
 
-function inventoryValue(distribution: Distribution, inventoryById: Map<UUID, InventoryItem>): number {
-  return distribution.quantity * (inventoryById.get(distribution.inventoryItemId)?.unitCostBdt ?? 0)
+function inventoryValue(distribution: Distribution): number {
+  return distribution.estimatedValueBdt
 }
 
-function budgetForCampaign(
-  distributions: Distribution[],
-  inventoryById: Map<UUID, InventoryItem>,
-): { spentBdt: number; committedBdt: number } {
+function budgetForCampaign(distributions: Distribution[]): { spentBdt: number; committedBdt: number } {
   let spentBdt = 0
   let committedBdt = 0
   distributions.forEach((distribution) => {
-    const value = inventoryValue(distribution, inventoryById)
-    if (distribution.status === 'DELIVERED') spentBdt += value
-    else if (distribution.status === 'PLANNED' || distribution.status === 'IN_TRANSIT') {
+    const value = inventoryValue(distribution)
+    if (distribution.status === 'COMPLETED') spentBdt += value
+    else if (
+      distribution.status === 'PENDING' ||
+      distribution.status === 'CONFIRMED' ||
+      distribution.status === 'REQUIRES_REVIEW'
+    ) {
       committedBdt += value
     }
   })
@@ -257,7 +264,7 @@ async function notifyCampaignTeam(
   actor: Actor,
   title: string,
   message: string,
-  type: Notification['type'],
+  type: Notification['severity'],
 ): Promise<void> {
   const recipientIds = new Set<UUID>([campaign.coordinatorId, ...campaign.assignedOfficerIds])
   recipientIds.delete(actor.id)
@@ -268,13 +275,20 @@ async function notifyCampaignTeam(
   )
   for (const userId of recipientIds) {
     if (!activeStaff.has(userId)) continue
-    await repositories.notifications.create({
+    await dispatchNotification({
       userId,
+      category: 'CAMPAIGN_ANNOUNCEMENT',
       title,
       message,
-      type,
-      read: false,
+      severity: type,
       href: `/campaigns/${campaign.id}`,
+      related: {
+        type: 'CAMPAIGN',
+        id: campaign.id,
+        label: campaign.code,
+        href: `/campaigns/${campaign.id}`,
+      },
+      source: 'campaign:announcement',
     })
   }
 }
@@ -381,12 +395,12 @@ export const campaignService = {
         (distribution) => distribution.campaignId === campaign.id,
       )
       const deliveredDistributions = campaignDistributions.filter(
-        (distribution) => distribution.status === 'DELIVERED',
+        (distribution) => distribution.status === 'COMPLETED',
       )
       const deliveredHouseholds = new Set(
         deliveredDistributions.map((distribution) => distribution.beneficiaryId),
       ).size
-      const { spentBdt, committedBdt } = budgetForCampaign(campaignDistributions, inventoryById)
+      const { spentBdt, committedBdt } = budgetForCampaign(campaignDistributions)
 
       totalBudgetBdt += campaign.budgetBdt
       totalSpentBdt += spentBdt
@@ -453,7 +467,7 @@ export const campaignService = {
 
     const deliveredHouseholds = new Set(
       scopedDistributions
-        .filter((distribution) => distribution.status === 'DELIVERED')
+        .filter((distribution) => distribution.status === 'COMPLETED')
         .map((distribution) => distribution.beneficiaryId),
     ).size
 
@@ -529,8 +543,8 @@ export const campaignService = {
     const campaignDistributions = allDistributions
       .filter((distribution) => distribution.campaignId === campaign.id)
       .sort((a, b) => {
-        const left = a.deliveredAt ?? a.scheduledAt
-        const right = b.deliveredAt ?? b.scheduledAt
+        const left = a.completedAt ?? a.distributionDate
+        const right = b.completedAt ?? b.distributionDate
         return left < right ? 1 : left > right ? -1 : 0
       })
 
@@ -556,7 +570,7 @@ export const campaignService = {
 
     const deliveredByBeneficiary = new Map<UUID, number>()
     campaignDistributions.forEach((distribution) => {
-      if (distribution.status !== 'DELIVERED') return
+      if (distribution.status !== 'COMPLETED') return
       deliveredByBeneficiary.set(
         distribution.beneficiaryId,
         (deliveredByBeneficiary.get(distribution.beneficiaryId) ?? 0) + 1,
@@ -611,27 +625,26 @@ export const campaignService = {
 
     const distributionRows: CampaignDistributionRow[] = campaignDistributions.map((distribution) => {
       const beneficiary = beneficiaryById.get(distribution.beneficiaryId)
-      const item = inventoryById.get(distribution.inventoryItemId)
       return {
         id: distribution.id,
         code: distribution.code,
         beneficiaryId: distribution.beneficiaryId,
         beneficiaryName: beneficiary?.fullName ?? 'Unknown household',
         beneficiaryCode: beneficiary?.code ?? '—',
-        inventoryItemId: distribution.inventoryItemId,
-        itemName: item?.name ?? 'Relief item',
-        unit: distribution.unit,
-        quantity: distribution.quantity,
-        valueBdt: inventoryValue(distribution, inventoryById),
+        packageCode: distribution.packageCode,
+        packageName: distribution.packageName,
+        itemCount: distribution.items.length,
+        totalQuantity: distribution.totalQuantity,
+        valueBdt: inventoryValue(distribution),
         status: distribution.status,
-        scheduledAt: distribution.scheduledAt,
-        deliveredAt: distribution.deliveredAt,
+        scheduledAt: distribution.distributionDate,
+        deliveredAt: distribution.completedAt,
         officerId: distribution.officerId,
-        officerName: userById.get(distribution.officerId)?.name ?? 'Unassigned',
+        officerName: userById.get(distribution.officerId)?.name ?? distribution.officerName,
       }
     })
 
-    const budgetSpend = budgetForCampaign(campaignDistributions, inventoryById)
+    const budgetSpend = budgetForCampaign(campaignDistributions)
     const budget = buildBudgetSummary(campaign.budgetBdt, budgetSpend.spentBdt, budgetSpend.committedBdt)
 
     const inventoryGroups = new Map<
@@ -640,18 +653,18 @@ export const campaignService = {
     >()
     campaignDistributions.forEach((distribution) => {
       if (distribution.status === 'CANCELLED') return
-      const item = inventoryById.get(distribution.inventoryItemId)
-      if (!item) return
-      let entry = inventoryGroups.get(item.id)
-      if (!entry) {
-        entry = { item, delivered: 0, planned: 0, households: new Set<UUID>() }
-        inventoryGroups.set(item.id, entry)
-      }
-      if (distribution.status === 'DELIVERED') entry.delivered += distribution.quantity
-      else if (distribution.status === 'PLANNED' || distribution.status === 'IN_TRANSIT') {
-        entry.planned += distribution.quantity
-      }
-      entry.households.add(distribution.beneficiaryId)
+      distribution.items.forEach((line) => {
+        const item = inventoryById.get(line.inventoryItemId)
+        if (!item) return
+        let entry = inventoryGroups.get(item.id)
+        if (!entry) {
+          entry = { item, delivered: 0, planned: 0, households: new Set<UUID>() }
+          inventoryGroups.set(item.id, entry)
+        }
+        if (distribution.status === 'COMPLETED') entry.delivered += line.quantity
+        else entry.planned += line.quantity
+        entry.households.add(distribution.beneficiaryId)
+      })
     })
 
     const inventoryRows: CampaignInventoryRow[] = Array.from(inventoryGroups.values())
@@ -708,7 +721,7 @@ export const campaignService = {
             (verification.status === 'SCHEDULED' || verification.status === 'IN_PROGRESS'),
         ).length,
         deliveredDistributions: campaignDistributions.filter(
-          (distribution) => distribution.officerId === user.id && distribution.status === 'DELIVERED',
+          (distribution) => distribution.officerId === user.id && distribution.status === 'COMPLETED',
         ).length,
       }))
       .sort((a, b) => Number(b.isCoordinator) - Number(a.isCoordinator) || a.name.localeCompare(b.name))
@@ -769,85 +782,60 @@ export const campaignService = {
       }
     })
 
-    const deliveredGroups = new Map<
-      string,
-      { beneficiaryId: UUID; timestamp: string; items: number; valueBdt: number; officers: Set<string> }
-    >()
-    campaignDistributions.forEach((distribution) => {
-      if (distribution.status !== 'DELIVERED' || !distribution.deliveredAt) return
-      const key = `${distribution.beneficiaryId}:${distribution.deliveredAt.slice(0, 10)}`
-      let group = deliveredGroups.get(key)
-      if (!group) {
-        group = {
-          beneficiaryId: distribution.beneficiaryId,
-          timestamp: distribution.deliveredAt,
-          items: 0,
-          valueBdt: 0,
-          officers: new Set<string>(),
-        }
-        deliveredGroups.set(key, group)
-      }
-      group.items += 1
-      group.valueBdt += inventoryValue(distribution, inventoryById)
-      const officerName = userById.get(distribution.officerId)?.name
-      if (officerName) group.officers.add(officerName)
-    })
-    deliveredGroups.forEach((group, key) => {
-      const beneficiary = beneficiaryById.get(group.beneficiaryId)
-      activity.push({
-        id: `delivery:${key}`,
-        kind: 'distribution',
-        title: 'Relief package delivered',
-        description: `${beneficiary?.fullName ?? 'Household'} received ${group.items} item${group.items === 1 ? '' : 's'} worth ${formatBdt(group.valueBdt)}.`,
-        timestamp: group.timestamp,
-        actorName: Array.from(group.officers)[0] ?? null,
-        tone: 'success',
+    campaignDistributions
+      .filter((distribution) => distribution.status === 'COMPLETED' && distribution.completedAt)
+      .forEach((distribution) => {
+        const beneficiary = beneficiaryById.get(distribution.beneficiaryId)
+        const officerName = userById.get(distribution.officerId)?.name ?? distribution.officerName
+        activity.push({
+          id: `delivery:${distribution.id}`,
+          kind: 'distribution',
+          title: 'Relief package delivered',
+          description: `${beneficiary?.fullName ?? 'Household'} received ${distribution.packageName} (${distribution.items.length} item line${distribution.items.length === 1 ? '' : 's'}) worth ${formatBdt(distribution.estimatedValueBdt)}.`,
+          timestamp: distribution.completedAt as string,
+          actorName: officerName,
+          tone: 'success',
+        })
       })
-    })
 
-    const pendingGroups = new Map<
-      string,
-      { beneficiaryId: UUID; timestamp: string; items: number; officerName: string | null }
-    >()
-    campaignDistributions.forEach((distribution) => {
-      if (distribution.status !== 'PLANNED' && distribution.status !== 'IN_TRANSIT') return
-      const key = `${distribution.beneficiaryId}:${distribution.scheduledAt.slice(0, 10)}`
-      let group = pendingGroups.get(key)
-      if (!group) {
-        group = {
-          beneficiaryId: distribution.beneficiaryId,
-          timestamp: distribution.scheduledAt,
-          items: 0,
-          officerName: userById.get(distribution.officerId)?.name ?? null,
-        }
-        pendingGroups.set(key, group)
-      }
-      group.items += 1
-    })
-    pendingGroups.forEach((group, key) => {
-      const beneficiary = beneficiaryById.get(group.beneficiaryId)
-      activity.push({
-        id: `scheduled:${key}`,
-        kind: 'distribution',
-        title: 'Distribution scheduled',
-        description: `${beneficiary?.fullName ?? 'Household'} · ${group.items} item${group.items === 1 ? '' : 's'} queued for delivery.`,
-        timestamp: group.timestamp,
-        actorName: group.officerName,
-        tone: 'info',
+    campaignDistributions
+      .filter((distribution) =>
+        ['PENDING', 'CONFIRMED', 'REQUIRES_REVIEW'].includes(distribution.status),
+      )
+      .forEach((distribution) => {
+        const beneficiary = beneficiaryById.get(distribution.beneficiaryId)
+        const officerName = userById.get(distribution.officerId)?.name ?? distribution.officerName
+        const title =
+          distribution.status === 'REQUIRES_REVIEW'
+            ? 'Distribution flagged for review'
+            : distribution.status === 'CONFIRMED'
+              ? 'Distribution confirmed and stock reserved'
+              : 'Distribution pending confirmation'
+        activity.push({
+          id: `scheduled:${distribution.id}`,
+          kind: 'distribution',
+          title,
+          description: `${beneficiary?.fullName ?? 'Household'} · ${distribution.packageName} (${distribution.items.length} item line${distribution.items.length === 1 ? '' : 's'}) for ${distribution.distributionDate.slice(0, 10)}.`,
+          timestamp: distribution.distributionDate,
+          actorName: officerName,
+          tone: distribution.status === 'REQUIRES_REVIEW' ? 'warning' : 'info',
+        })
       })
-    })
 
     activity.sort((a, b) => (a.timestamp < b.timestamp ? 1 : a.timestamp > b.timestamp ? -1 : 0))
     const activityFeed = activity.slice(0, 60)
 
     const deliveredDistributions = campaignDistributions.filter(
-      (distribution) => distribution.status === 'DELIVERED',
+      (distribution) => distribution.status === 'COMPLETED',
     )
     const deliveredHouseholds = new Set(
       deliveredDistributions.map((distribution) => distribution.beneficiaryId),
     ).size
     const pendingDistributions = campaignDistributions.filter(
-      (distribution) => distribution.status === 'PLANNED' || distribution.status === 'IN_TRANSIT',
+      (distribution) =>
+        distribution.status === 'PENDING' ||
+        distribution.status === 'CONFIRMED' ||
+        distribution.status === 'REQUIRES_REVIEW',
     ).length
     const approvedApplications = campaignApplications.filter((application) =>
       isApplicationApproved(application.status),
@@ -977,7 +965,11 @@ export const campaignService = {
 
     let cancelledDistributions = 0
     if (isCancel) {
-      const cancelled = await repositories.distributions.cancelOpenForCampaign(id)
+      const cancelled = await distributionService.cancelOpenForCampaign(
+        id,
+        actor,
+        reason ?? 'Campaign cancelled',
+      )
       cancelledDistributions = cancelled.length
     }
 
@@ -1098,6 +1090,10 @@ export const campaignService = {
       normalized.requireVerifiedHousehold ? 'verification required' : 'verification optional',
       normalized.requireApprovedApplication ? 'approved application required' : 'application optional',
       normalized.excludeOpenFraudAlerts ? 'fraud alerts block eligibility' : 'fraud alerts do not block',
+      normalized.requireAffectedArea ? 'affected-area residence required' : 'affected-area check optional',
+      normalized.requireVerifiedApplication ? 'verified application required' : 'application verification optional',
+      normalized.requireRequiredDocuments ? 'required documents enforced' : 'documents optional',
+      normalized.requireNoConfirmedDuplicate ? 'confirmed duplicates restricted' : 'duplicates do not restrict',
     ].join(', ')
     await auditService.record(actor, {
       action: 'UPDATE',

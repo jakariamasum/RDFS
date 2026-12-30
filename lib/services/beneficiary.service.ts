@@ -19,6 +19,7 @@ import type {
 import { toIsoDate } from '@/lib/utils/format'
 import type { BeneficiaryFormValues } from '@/lib/validations/beneficiary'
 import { auditService, type Actor } from './audit.service'
+import { dispatchNotification } from './notification.service'
 import {
   getAssignedCampaignIds,
   isBeneficiaryInOfficerScope,
@@ -332,9 +333,10 @@ export const beneficiaryService = {
       summary: `Changed ${updated.fullName} from ${BENEFICIARY_STATUS_META[existing.status].label} to ${BENEFICIARY_STATUS_META[status].label}`,
     })
     if (updated.userId) {
-      const notificationType = status === 'VERIFIED' ? 'SUCCESS' : status === 'PENDING' ? 'INFO' : 'WARNING'
-      await repositories.notifications.create({
+      const severity = status === 'VERIFIED' ? 'SUCCESS' : status === 'PENDING' ? 'INFO' : 'WARNING'
+      await dispatchNotification({
         userId: updated.userId,
+        category: 'VERIFICATION_UPDATE',
         title: `Beneficiary status: ${BENEFICIARY_STATUS_META[status].label}`,
         message:
           status === 'VERIFIED'
@@ -344,9 +346,15 @@ export const beneficiaryService = {
               : status === 'REJECTED'
                 ? 'Your household record was rejected during review. You may appeal at the upazila relief office.'
                 : 'Your household record is pending verification. A field officer will contact you.',
-        type: notificationType,
-        read: false,
+        severity,
         href: '/portal',
+        related: {
+          type: 'VERIFICATION',
+          id: updated.id,
+          label: updated.code,
+          href: '/portal',
+        },
+        source: 'beneficiary:status',
       })
     }
     return updated

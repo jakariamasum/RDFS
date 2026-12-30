@@ -14,6 +14,7 @@ import type {
 } from '@/lib/types'
 import { DOCUMENT_CATEGORIES, DOCUMENT_SOURCES } from '@/lib/types'
 import { auditService, type Actor } from './audit.service'
+import { dispatchNotification } from './notification.service'
 import {
   getAssignedCampaignIds,
   isBeneficiaryInOfficerScope,
@@ -341,13 +342,20 @@ export const documentService = {
 
     const beneficiary = await repositories.beneficiaries.findById(updated.beneficiaryId)
     if (beneficiary?.userId) {
-      await repositories.notifications.create({
+      await dispatchNotification({
         userId: beneficiary.userId,
+        category: 'APPLICATION_UPDATE',
         title: `Document ${DOCUMENT_STATUS_META[status].label.toLowerCase()}`,
         message: `${DOCUMENT_CATEGORY_LABELS[updated.category]} (${updated.fileName}) was ${DOCUMENT_STATUS_META[status].label.toLowerCase()} during review.`,
-        type: status === 'VERIFIED' ? 'SUCCESS' : 'WARNING',
-        read: false,
+        severity: status === 'VERIFIED' ? 'SUCCESS' : 'WARNING',
         href: '/portal',
+        related: {
+          type: 'APPLICATION',
+          id: updated.applicationId ?? null,
+          label: updated.code,
+          href: '/portal',
+        },
+        source: 'document:review',
       })
     }
     return updated

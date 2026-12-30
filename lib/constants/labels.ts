@@ -15,17 +15,26 @@ import type {
   DuplicateMatchType,
   DuplicateOverallReviewStatus,
   DuplicateReviewStatus,
+  EligibilityResult,
   EligibilityStatus,
   FraudAlertStatus,
   FraudAlertType,
   Gender,
   HousingCondition,
   InventoryCategory,
+  InventoryItemStatus,
+  InventoryStockState,
+  InventoryTransactionType,
   InventoryUnit,
+  PackageAvailabilityState,
+  PortalPackageStatus,
   Priority,
+  ReliefPackageStatus,
   RiskLevel,
   Role,
   Severity,
+  VerificationCaseStatus,
+  VerificationEvidenceKind,
   VerificationMethod,
   VerificationStatus,
 } from '@/lib/types'
@@ -195,6 +204,35 @@ export const VERIFICATION_STATUS_META: Record<VerificationStatus, LabeledValue> 
   FLAGGED: { label: 'Flagged', tone: 'danger' },
 }
 
+export const VERIFICATION_CASE_STATUS_META: Record<VerificationCaseStatus, LabeledValue> = {
+  PENDING: { label: 'Pending visit', tone: 'neutral' },
+  IN_PROGRESS: { label: 'In progress', tone: 'info' },
+  VERIFIED: { label: 'Verified', tone: 'success' },
+  REJECTED: { label: 'Rejected', tone: 'danger' },
+  REQUIRES_INVESTIGATION: { label: 'Requires investigation', tone: 'warning' },
+}
+
+export const VERIFICATION_EVIDENCE_KIND_LABELS: Record<VerificationEvidenceKind, string> = {
+  IDENTITY: 'Identity document',
+  HOUSEHOLD: 'Household record',
+  ADDRESS: 'Address proof',
+  DISASTER_DAMAGE: 'Disaster damage photo',
+  INCOME: 'Income evidence',
+  OTHER: 'Other evidence',
+}
+
+export const VERIFICATION_REVIEW_DECISION_META: Record<'ACCEPTED' | 'RETURNED', LabeledValue> = {
+  ACCEPTED: { label: 'Report accepted', tone: 'success' },
+  RETURNED: { label: 'Returned for re-verification', tone: 'warning' },
+}
+
+export const ELIGIBILITY_RESULT_META: Record<EligibilityResult, LabeledValue> = {
+  PENDING: { label: 'Pending', tone: 'warning' },
+  ELIGIBLE: { label: 'Eligible', tone: 'success' },
+  INELIGIBLE: { label: 'Ineligible', tone: 'danger' },
+  REQUIRES_REVIEW: { label: 'Requires review', tone: 'info' },
+}
+
 export const VERIFICATION_METHOD_LABELS: Record<VerificationMethod, string> = {
   FIELD_VISIT: 'Field visit',
   DOCUMENT_REVIEW: 'Document review',
@@ -204,11 +242,12 @@ export const VERIFICATION_METHOD_LABELS: Record<VerificationMethod, string> = {
 
 export const INVENTORY_CATEGORY_LABELS: Record<InventoryCategory, string> = {
   FOOD: 'Food',
-  MEDICAL: 'Medical',
+  WATER: 'Water',
+  MEDICINE: 'Medicine',
+  HYGIENE: 'Hygiene',
+  CLOTHING: 'Clothing',
   SHELTER: 'Shelter',
-  EDUCATION: 'Education',
-  WASH: 'Water & Sanitation',
-  WINTER: 'Winter',
+  OTHER: 'Other',
 }
 
 export const INVENTORY_UNIT_LABELS: Record<InventoryUnit, string> = {
@@ -220,11 +259,45 @@ export const INVENTORY_UNIT_LABELS: Record<InventoryUnit, string> = {
   SACK: 'sacks',
 }
 
+export const INVENTORY_ITEM_STATUS_META: Record<InventoryItemStatus, LabeledValue> = {
+  ACTIVE: { label: 'Active', tone: 'success' },
+  INACTIVE: { label: 'Inactive', tone: 'neutral' },
+}
+
+export const INVENTORY_STOCK_STATE_META: Record<InventoryStockState, LabeledValue> = {
+  IN_STOCK: { label: 'In stock', tone: 'success' },
+  LOW_STOCK: { label: 'Low stock', tone: 'warning' },
+  OUT_OF_STOCK: { label: 'Out of stock', tone: 'danger' },
+  EXPIRED: { label: 'Expired', tone: 'danger' },
+  INACTIVE: { label: 'Inactive', tone: 'neutral' },
+}
+
+export const INVENTORY_TRANSACTION_TYPE_META: Record<InventoryTransactionType, LabeledValue> = {
+  STOCK_RECEIVED: { label: 'Stock received', tone: 'success' },
+  STOCK_ADJUSTMENT: { label: 'Stock adjustment', tone: 'warning' },
+  STOCK_TRANSFER: { label: 'Stock transfer', tone: 'info' },
+  STOCK_RESERVED: { label: 'Stock reserved', tone: 'navy' },
+  STOCK_RELEASED: { label: 'Reservation released', tone: 'neutral' },
+  STOCK_DISTRIBUTED: { label: 'Stock distributed', tone: 'danger' },
+}
+
+export const RELIEF_PACKAGE_STATUS_META: Record<ReliefPackageStatus, LabeledValue> = {
+  ACTIVE: { label: 'Enabled', tone: 'success' },
+  INACTIVE: { label: 'Disabled', tone: 'neutral' },
+}
+
+export const PACKAGE_AVAILABILITY_META: Record<PackageAvailabilityState, LabeledValue> = {
+  AVAILABLE: { label: 'Enough stock', tone: 'success' },
+  PARTIAL: { label: 'Partially available', tone: 'warning' },
+  UNAVAILABLE: { label: 'Insufficient stock', tone: 'danger' },
+}
+
 export const DISTRIBUTION_STATUS_META: Record<DistributionStatus, LabeledValue> = {
-  PLANNED: { label: 'Planned', tone: 'neutral' },
-  IN_TRANSIT: { label: 'In transit', tone: 'info' },
-  DELIVERED: { label: 'Delivered', tone: 'success' },
+  PENDING: { label: 'Pending', tone: 'neutral' },
+  CONFIRMED: { label: 'Confirmed', tone: 'info' },
+  COMPLETED: { label: 'Completed', tone: 'success' },
   CANCELLED: { label: 'Cancelled', tone: 'danger' },
+  REQUIRES_REVIEW: { label: 'Requires review', tone: 'warning' },
 }
 
 export const FRAUD_TYPE_LABELS: Record<FraudAlertType, string> = {
@@ -234,6 +307,9 @@ export const FRAUD_TYPE_LABELS: Record<FraudAlertType, string> = {
   INCOME_DISCREPANCY: 'Income discrepancy',
   DOCUMENT_TAMPERING: 'Document tampering',
   OFFICER_ANOMALY: 'Officer anomaly',
+  INVENTORY_ANOMALY: 'Inventory anomaly',
+  UNAUTHORIZED_ACTIVITY: 'Unauthorized activity',
+  RECORD_INCONSISTENCY: 'Record inconsistency',
 }
 
 export const SEVERITY_META: Record<Severity, LabeledValue> = {
@@ -251,19 +327,23 @@ export const FRAUD_STATUS_META: Record<FraudAlertStatus, LabeledValue> = {
 }
 
 export const COMPLAINT_CATEGORY_LABELS: Record<ComplaintCategory, string> = {
-  DELAYED_AID: 'Delayed aid',
-  INCOMPLETE_QUANTITY: 'Incomplete quantity',
-  QUALITY_ISSUE: 'Quality issue',
-  STAFF_CONDUCT: 'Staff conduct',
-  ELIGIBILITY_DISPUTE: 'Eligibility dispute',
-  OTHER: 'Other',
+  RELIEF_NOT_RECEIVED: 'Relief not received',
+  INCORRECT_PACKAGE: 'Incorrect relief package',
+  INCORRECT_QUANTITY: 'Incorrect item quantity',
+  UNFAIR_DISTRIBUTION: 'Unfair distribution',
+  OFFICER_MISCONDUCT: 'Field Officer misconduct',
+  APPLICATION_REJECTION: 'Application rejection',
+  VERIFICATION_ISSUE: 'Verification issues',
+  OTHER: 'Other concerns',
 }
 
 export const COMPLAINT_STATUS_META: Record<ComplaintStatus, LabeledValue> = {
-  OPEN: { label: 'Open', tone: 'danger' },
-  IN_REVIEW: { label: 'In review', tone: 'warning' },
-  ESCALATED: { label: 'Escalated', tone: 'danger' },
+  SUBMITTED: { label: 'Submitted', tone: 'info' },
+  UNDER_REVIEW: { label: 'Under review', tone: 'warning' },
+  ASSIGNED: { label: 'Assigned', tone: 'navy' },
+  INVESTIGATING: { label: 'Investigating', tone: 'warning' },
   RESOLVED: { label: 'Resolved', tone: 'success' },
+  REJECTED: { label: 'Rejected', tone: 'danger' },
   CLOSED: { label: 'Closed', tone: 'neutral' },
 }
 
@@ -273,12 +353,13 @@ export const ELIGIBILITY_STATUS_META: Record<EligibilityStatus, LabeledValue> = 
   NOT_ELIGIBLE: { label: 'Not eligible', tone: 'danger' },
 }
 
-export const PACKAGE_STATUS_META: Record<DistributionStatus | 'AWAITING', LabeledValue> = {
+export const PACKAGE_STATUS_META: Record<PortalPackageStatus, LabeledValue> = {
   AWAITING: { label: 'Awaiting schedule', tone: 'neutral' },
-  PLANNED: { label: 'Scheduled', tone: 'info' },
-  IN_TRANSIT: { label: 'In transit', tone: 'info' },
-  DELIVERED: { label: 'Delivered', tone: 'success' },
+  PENDING: { label: 'Scheduled', tone: 'info' },
+  CONFIRMED: { label: 'Confirmed', tone: 'info' },
+  COMPLETED: { label: 'Delivered', tone: 'success' },
   CANCELLED: { label: 'Cancelled', tone: 'danger' },
+  REQUIRES_REVIEW: { label: 'Under review', tone: 'warning' },
 }
 
 export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
@@ -289,4 +370,12 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   LOGIN: 'Signed in',
   LOGOUT: 'Signed out',
   RESET_DATA: 'Reset demo data',
+  ROLE_CHANGE: 'Role changed',
+  PASSWORD_RESET: 'Demo password reset',
+}
+
+export const WORK_STATUS_META: Record<'ACTIVE' | 'ON_LEAVE' | 'INACTIVE', LabeledValue> = {
+  ACTIVE: { label: 'Active', tone: 'success' },
+  ON_LEAVE: { label: 'On leave', tone: 'warning' },
+  INACTIVE: { label: 'Inactive', tone: 'neutral' },
 }

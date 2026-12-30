@@ -7,8 +7,12 @@ export const APP_TAGLINE =
 
 /** Shared password for the three demonstration accounts. Demo only — never reuse in production. */
 export const DEMO_PASSWORD = 'Demo123!'
-export const DATA_VERSION = 'v6'
+export const DATA_VERSION = 'v12'
+export const SEED_VERSION = 'v12.0.0'
 export const STORAGE_NAMESPACE = 'rdfps'
+
+export const APP_VERSION = '1.13.0'
+export const APP_RELEASE = 'Phase 13 — Administration & system settings'
 
 export const SIDEBAR_COOKIE = 'reliefcare.sidebar'
 

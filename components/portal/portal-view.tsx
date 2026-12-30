@@ -18,6 +18,7 @@ import { PageHeader } from '@/components/shared/page-header'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useIntakeRefresh } from '@/hooks/use-intake-refresh'
 import { useServiceQuery } from '@/hooks/use-service-query'
 import { BENEFICIARY_STATUS_META } from '@/lib/constants/labels'
 import { formatLocationShort } from '@/lib/constants/locations'
@@ -56,6 +57,7 @@ function PortalSkeleton() {
 
 export function PortalView() {
   const { actor, user } = useAuth()
+  const refreshAll = useIntakeRefresh()
   const enabled = Boolean(actor && user?.role === 'BENEFICIARY')
 
   const { data, error, isLoading, mutate } = useServiceQuery<BeneficiaryPortalData>(
@@ -180,6 +182,8 @@ export function PortalView() {
             <ComplaintsPanel
               complaints={data.complaints}
               openComplaints={data.openComplaints}
+              campaigns={data.campaigns}
+              onChanged={() => refreshAll()}
             />
           </div>
         </div>

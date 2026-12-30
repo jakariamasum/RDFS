@@ -2,161 +2,143 @@
 
 _Relief Distribution and Transparency Management System_
 
-_Last updated: Phase 06 completion_
+_Last updated: Phase 13 completion_
 
 ## Current phase
 
-**Phase 06 — Beneficiary management and applications** ✅ complete
+**Phase 13 — Administration and system settings** ✅ complete
 
-Phase 06 delivers a complete beneficiary registration and relief application system on the mock
-repository and service layers:
+Phase 13 delivers the full administration module:
 
-- **Beneficiary registry** (`/beneficiaries`) — search, filters (verification status, risk,
-  disaster type, division, campaign), sorting, pagination, profile links and CRUD actions. Profiles
-  now capture father's and mother's names, birth registration number, photograph, children,
-  elderly members, persons with disabilities, housing condition, detailed address and disaster
-  information.
-- **Beneficiary registration and editing** (`/beneficiaries/new`, `/beneficiaries/[id]/edit`) —
-  professional sectioned form with photograph picker, household composition validation, cascading
-  address fields and disaster impact details.
-- **Beneficiary profile** (`/beneficiaries/[id]`) — profile summary, eligibility assessment,
-  application/document KPIs and tabs for Overview, Applications, Documents and Activity timeline,
-  plus verification status actions.
-- **Relief applications** (`/applications`, `/applications/new`, `/applications/[id]`,
-  `/applications/[id]/edit`) — application queue with KPIs and five filters, a six-step wizard
-  (personal details, household details, address, disaster impact, supporting documents, review &
-  submission), draft saving/editing, submission locking and an application detail view with a
-  lifecycle tracker, snapshot, campaign, eligibility checks, duplicate-check review, documents,
-  activity timeline and reason-based workflow decisions.
-- **Document management** (`/documents`) — document register with search/category/status filters,
-  safe demo previews and metadata, preview drawer, verify/reject actions, attachment dialog and
-  removal. Documents can also be attached from a beneficiary profile or application detail page.
-- **Duplicate detection** — simulated detection from exact NID, exact birth registration number,
-  matching mobile number, similar full name, similar household record and existing applications in
-  the same campaign. Matches show reasons, confidence, risk classification and review status.
-  Applications are **never automatically rejected**; authorised reviewers clear or confirm each
-  match manually and no duplicate decision changes workflow status on its own.
+- **User management (`/users`)** — administrator, field officer and beneficiary accounts with
+  search, role/status filters, sorting, summary cards, create/edit dialogs, role assignment,
+  activate/deactivate, shared demo password reset, detail drawer, self-protection and last-active-
+  administrator protection. Services: `administrationService` (`users.view` / `users.manage`).
+- **Field officer management (`/field-officers`)** — officer ID, coverage (division/district/
+  upazila), assigned campaigns, work status, live verification and distribution statistics,
+  detail drawer and a managed assignment dialog that updates the officer record and campaign
+  staffing together. Services: `fieldOfficerService` (`fieldOfficers.view` / `fieldOfficers.manage`).
+- **Role & permission management** — permission matrix generated from the central
+  `ROLE_PERMISSIONS` policy: 22 modules, 48 permissions, actions View / Create / Edit / Delete /
+  Approve / Manage, roles Administrator / Field Officer / Beneficiary, with search, module, action
+  and role filters. New `users.manage`, `fieldOfficers.manage`, `settings.manage` permissions.
+- **Audit logs (`/audit-logs`)** — append-only records now include module, IP placeholder and
+  before/after field changes. Records cover login simulation, user changes, role changes, demo
+  password resets, campaign changes, beneficiary updates, verification decisions, eligibility
+  overrides, inventory transactions, distribution actions, fraud investigations, complaint
+  resolutions, settings changes and demo resets. New module/action/record-type filters and a full
+  record drawer. Repository exposes only find/recent/append — no update or delete.
+- **System settings (`/settings`)** — General, Organisation, Regional & currency, Notifications,
+  Roles & permissions, Demo data and Application tabs. Section-level validation and field-level
+  audit changes. Services: `settingsService` (`settings.view` / `settings.manage`).
+- **Demo data management** — clearly labelled demonstration controls: restore original seed
+  (preserves accounts and settings), reset all demo data (clears and re-seeds everything),
+  live data version (`v12`), seed version (`v12.0.0`), storage namespace, total records and
+  per-collection counts. Confirmation dialogs protect both actions. Services: `demoService`.
+- **Data layer** — `DATA_VERSION` bumped to **`v12`** (`rdfps:v12:*`); new `settings` collection;
+  `User` gains officer/code/coverage/work-status/password-reset fields; `UserRepository` gains
+  `create`/`update`; new `SettingsRepository`; `AuditLog` gains module/IP/changes; audit query
+  gains module/actor/entity/date filters; `resetMockDatabase(preserve?)` supports seed restore.
 
-Application workflow statuses are **DRAFT, SUBMITTED, UNDER_REVIEW, PENDING_VERIFICATION,
-VERIFIED, ELIGIBLE, INELIGIBLE, REJECTED**. `ELIGIBLE` replaces the previous `APPROVED` outcome
-across dashboards, campaigns, the portal and seeds. The full reference is in
-[`docs/PHASE_06_BENEFICIARIES_APPLICATIONS.md`](./docs/PHASE_06_BENEFICIARIES_APPLICATIONS.md).
+Full reference: [`docs/PHASE_13_ADMINISTRATION_SETTINGS.md`](./docs/PHASE_13_ADMINISTRATION_SETTINGS.md).
 
-> **Not production authentication or security.** Credentials, sessions and permission checks are
-> simulated client-side. Document uploads are metadata-only and no real identity data is displayed
-> or stored. See [`docs/DEMO_AUTHENTICATION.md`](./docs/DEMO_AUTHENTICATION.md).
+> **Not production authentication or security.** Sessions, permissions, settings, data and
+> exports are browser-local under `rdfps:v12:*`. Demo password reset is simulated: no credential is
+> stored and sign-in remains limited to the three canonical demo accounts. Audit records are
+> append-only in the service/repository layer.
+
+## Verification for Phase 13
+
+| Check | Result |
+| --- | --- |
+| `pnpm exec tsc --noEmit` | ✅ No type errors |
+| `pnpm exec next build` | ✅ Build succeeded; `/users`, `/field-officers`, `/settings` compiled |
+| Users directory | ✅ 8 seeded accounts · 1 admin · 3 field officers · 4 beneficiaries; search, filters, sorting render |
+| User detail drawer | ✅ Profile, statistics, 47 admin permissions, 3 campaign assignments, notification preference, recent activity |
+| Create user | ✅ “Farhana Yasmin” created as `FO-0004` with Dhaka / Dhaka / Savar coverage; audit `CREATE` module Users with 5 changes |
+| Reset demo password | ✅ Confirm dialog; `passwordResetAt` stamped; audit `PASSWORD_RESET` with before/after and IP placeholder |
+| Deactivate user | ✅ “Abdul Karim” deactivated; audit `STATUS_CHANGE` |
+| Assign role + reactivate | ✅ Beneficiary → Field Officer with coverage and `FO-0004`; audit `ROLE_CHANGE` |
+| Field officers page | ✅ 4 officers after create; 11 campaigns covered; 41 verifications completed; Tk 70.7k distribution value |
+| Manage assignment | ✅ Sabina Akter Active → On leave and `RD-2026-0004` assigned; campaign staffing updated; audit before/after captured |
+| Permission matrix | ✅ 22 modules · 48 permissions; Administrator 47/48 · Field Officer 16/48 · Beneficiary 2/48; search/filters work |
+| General settings save | ✅ Workspace name saved; audit module Settings with field-level before/after |
+| Regional & currency save | ✅ BDT → USD (`$`) and date format → `MM/DD/YYYY`; previews update; 3 audit changes |
+| Notification settings | ✅ 8 category switches, Email/SMS/Push simulated channels, digest time and critical-only switch render |
+| Demo data panel | ✅ `v12` · seed `v12.0.0` · 21 collections · live per-collection counts |
+| Restore seed data | ✅ Confirmation + audit; operational collections reset; accounts and settings preserved; page stays rendered |
+| Reset all demo data | ✅ Confirmation + audit; 8 seeded accounts, default settings, BDT currency, created user removed, admin signed back in |
+| Application info | ✅ ReliefCare · 1.13.0 · Phase 13 · v12 · 19 ready / 0 planned modules |
+| Field officer access control | ✅ `/users` and `/settings` redirect to `/access-denied?from=…` |
+| Console / runtime | ✅ No runtime errors during tested flows |
+
+## What Phase 13 delivers
+
+### Data layer & logic
+
+- `lib/types/index.ts` — permission actions, work status, date/currency/time/language options,
+  `AppSettings` and section types, permission matrix types, user administration and field officer
+  types, demo data info; `AuditLog` module/IP/changes; `AuditQuery` filters.
+- `lib/constants/permissions.ts` — `users.manage`, `fieldOfficers.manage`, `settings.manage`,
+  action labels, module catalogue and generated `PERMISSION_MATRIX`.
+- `lib/constants/audit.ts` — audit module catalogue, `resolveAuditModule`, `DEMO_IP_ADDRESS`.
+- `lib/constants/settings.ts` — timezones, currencies, date/time format metadata, defaults.
+- `lib/constants/app.ts` — `DATA_VERSION = 'v12'`, `SEED_VERSION = 'v12.0.0'`, `APP_VERSION`,
+  `APP_RELEASE`.
+- `lib/repositories/interfaces.ts`, `mock/user.repository.ts`, `mock/settings.repository.ts`,
+  `mock/index.ts`, `mock/database.ts`, `mock/support.repositories.ts`, `mock/seed.ts`.
+- `lib/services/administration.service.ts`, `field-officer.service.ts`, `settings.service.ts`,
+  extended `audit.service.ts` and `demo.service.ts`; exports in `lib/services/index.ts`.
+- `hooks/use-intake-refresh.ts` — new administration refresh prefixes.
+- `components/auth/auth-provider.tsx` — `resetDemoData(mode: 'all' | 'seed')`.
+
+### Pages and components
+
+- `app/(app)/users/page.tsx`, `app/(app)/field-officers/page.tsx`, `app/(app)/settings/page.tsx`.
+- `components/administration/` — `admin-badges`, `users-view`, `user-form-dialog`,
+  `user-detail-drawer`, `field-officers-view`, `field-officer-assignment-dialog`,
+  `settings-view`, `settings-panels`, `permission-matrix`, `demo-data-panel`,
+  `application-info-panel`.
+- `components/activity/activity-view.tsx` — upgraded audit table and record drawer.
+- `lib/constants/navigation.ts` — Field Officers, Users and Settings marked ready.
+- `components/dashboard/admin/recent-activity-panel.tsx` — icon/tone entries for new actions.
+
+## Earlier phases
+
+- Phase 12 — Reporting and analytics ✅
+  ([`docs/PHASE_12_REPORTING_ANALYTICS.md`](./docs/PHASE_12_REPORTING_ANALYTICS.md)).
+- Phase 11 — Complaint management and notification center ✅
+  ([`docs/PHASE_11_COMPLAINT_NOTIFICATIONS.md`](./docs/PHASE_11_COMPLAINT_NOTIFICATIONS.md)).
+- Phase 10 — Fraud prevention and investigation engine ✅
+  ([`docs/PHASE_10_FRAUD_MONITORING.md`](./docs/PHASE_10_FRAUD_MONITORING.md)).
+- Phases 04–09 — Dashboards, campaigns, beneficiaries/applications, verification/eligibility,
+  inventory/packages, distribution ✅ (see `docs/`).
 
 ## Demo accounts
 
 | Role | Email | Password | Landing page | Access |
 | --- | --- | --- | --- | --- |
-| Admin (`ADMIN`) | `admin@reliefcare.demo` | `Demo123!` | `/dashboard` | Full demonstration access to every module, including beneficiary registration, applications review decisions, duplicate review, document verification, campaign management and demo reset. |
-| Field Officer (`FIELD_OFFICER`) | `officer@reliefcare.demo` | `Demo123!` | `/dashboard` | Assigned campaigns only; can view campaign pages, manage assigned households, create/edit/submit application drafts and attach documents. Cannot register/edit beneficiaries, record review decisions, verify documents or review duplicates. |
-| Beneficiary (`BENEFICIARY`) | `beneficiary@reliefcare.demo` | `Demo123!` | `/portal` | Personal beneficiary dashboard only; staff intake modules and campaign module are not accessible. |
+| Admin (`ADMIN`) | `admin@reliefcare.demo` | `Demo123!` | `/dashboard` | Full access to every module, including user management, field officer management, system settings, the permission matrix, demo data controls and audit logs. |
+| Field Officer (`FIELD_OFFICER`) | `officer@reliefcare.demo` | `Demo123!` | `/dashboard` | Assigned campaigns only; beneficiaries, applications, verification and distribution features in scope; reports scoped. Administration routes redirect to `/access-denied`. |
+| Beneficiary (`BENEFICIARY`) | `beneficiary@reliefcare.demo` | `Demo123!` | `/portal` | Personal beneficiary dashboard only. |
 
-Only these three accounts can sign in. `DATA_VERSION` is now **`v6`**: old `rdfps:v5:*` demo data
-is ignored and a fresh seed is created under `rdfps:v6:*`.
-
-## Verification for this phase
-
-| Check | Result |
-| --- | --- |
-| `pnpm exec tsc --noEmit` | ✅ No type errors |
-| Browser verification on `http://localhost:3000` (966×636, fresh `rdfps:v6` seed) | ✅ Flows below exercised |
-| Beneficiary registry & profile | ✅ 51 seeded households render with avatar, household, disaster and risk columns; profile summary, eligibility panel, tabs and verification actions load |
-| Beneficiary registration validation | ✅ Empty submit shows field-level errors for full name, parents, NID, birth registration, mobile, occupation, village, detailed address and disaster description |
-| Application queue | ✅ 5 KPI tiles, search/filters and duplicate-check column render; seeded drafts show edit/delete actions |
-| New application wizard | ✅ New applicant submitted through all six steps with the standard demo document set; duplicate preview showed no matches; `APP-2026-0071` created and `BEN-2026-0052` saved automatically as a pending beneficiary |
-| Draft editing | ✅ Draft `APP-2026-0067` opens in the wizard prefilled from the existing beneficiary snapshot and its saved documents |
-| Workflow decisions | ✅ Application moved `Submitted → Under review` with a review note; actions update to the next permitted transitions and audit/activity update |
-| Duplicate detection & manual review | ✅ Planted duplicate scenarios show grouped reasons, risk and review status; confirming with a note persists the decision while the application remains `Submitted` (never auto-rejected) |
-| Document management | ✅ Register loads 264 documents; preview drawer shows safe demo preview, metadata and links; verify action persists; attach dialog created `DOC-2026-0265` linked to the application |
-| Role scoping | ✅ Field Officer sees 25 scoped applications, no register-beneficiary action and no review/duplicate decision controls; beneficiary portal still loads |
-| Regression | ✅ Administrator dashboard, campaign list, campaign detail Applications tab and beneficiary portal load without runtime errors |
-
-## What Phase 06 delivers
-
-### Data layer
-
-- `lib/types/index.ts` — extended `Beneficiary` (parents, birth registration, photograph,
-  children/elderly/disability counts, housing condition, detailed address, disaster fields);
-  new application snapshot types (`ApplicationPersonalInfo`, `ApplicationHouseholdInfo`,
-  `ApplicationAddressInfo`, `ApplicationDisasterInfo`, `ApplicationStatusEvent`,
-  `ApplicationEditData`); new document, duplicate-review and profile/application detail types;
-  updated `APPLICATION_STATUSES` (`DRAFT`, `SUBMITTED`, `UNDER_REVIEW`, `PENDING_VERIFICATION`,
-  `VERIFIED`, `ELIGIBLE`, `INELIGIBLE`, `REJECTED`).
-- `lib/constants/applications.ts` — lifecycle transitions, permission-aware transition helper,
-  reason-required rules, document categories/demo templates and requirement helpers.
-- `lib/constants/labels.ts` — statuses for application, housing condition, damage, displacement,
-  documents and duplicate review/risk labels; `lib/constants/permissions.ts` — new
-  applications/documents/duplicates permissions and `/documents` route rule;
-  `lib/constants/navigation.ts` — Applications marked ready and Documents item added;
-  `lib/constants/app.ts` — `DATA_VERSION = 'v6'`.
-- `lib/validations/beneficiary.ts`, `lib/validations/application.ts` — comprehensive Zod schemas
-  including cross-field household composition checks and step field maps.
-- `lib/repositories/interfaces.ts`, `lib/repositories/mock/intake.repositories.ts` — application
-  CRUD/query, documents and duplicate-review repositories; beneficiary repository filters for
-  disaster type, housing condition and damage category, plus campaign linking on create.
-- `lib/repositories/mock/seed.ts` — extended beneficiary seed profiles, application snapshots,
-  history, documents with safe attachment keys, duplicate reviews and planted duplicate scenarios.
-- `lib/services/duplicate-detection.ts` — pure duplicate detection engine with token-similarity
-  name matching, household similarity, same-campaign checks and manual review merging.
-- `lib/services/application.service.ts` — queue/detail/profile-scoped reads, duplicate preview and
-  manual review, six-step save/submit workflow, status transitions and audit/notifications.
-- `lib/services/document.service.ts` — scoped document queries, attachment creation (validated
-  metadata), metadata updates, verify/reject review and removal.
-- `lib/services/beneficiary.service.ts` — extended create/update validation, `getProfile` with
-  applications, documents, activity timeline, eligibility and stats; `eligibilityService`,
-  `portalService`, `dashboardService`, `campaignService` migrated to the new status helpers;
-  `hooks/use-intake-refresh.ts` revalidates intake-related SWR caches.
-
-### Pages and components
-
-- Routes: `app/(app)/beneficiaries/page.tsx`, `beneficiaries/new/page.tsx`,
-  `beneficiaries/[id]/page.tsx`, `beneficiaries/[id]/edit/page.tsx`,
-  `applications/page.tsx`, `applications/new/page.tsx`, `applications/[id]/page.tsx`,
-  `applications/[id]/edit/page.tsx`, `documents/page.tsx`.
-- Components: `components/beneficiaries/beneficiaries-view.tsx`, `beneficiary-form.tsx`,
-  `beneficiary-form-view.tsx`, `beneficiary-profile-view.tsx`, `beneficiary-summary.tsx`,
-  `beneficiary-photo-field.tsx`; `components/applications/applications-view.tsx`,
-  `application-form-view.tsx`, `application-wizard.tsx`, `wizard-step-personal.tsx`,
-  `wizard-step-household.tsx`, `wizard-step-address.tsx`, `wizard-step-disaster.tsx`,
-  `wizard-step-documents.tsx`, `wizard-step-review.tsx`, `application-detail-view.tsx`,
-  `application-status-track.tsx`, `application-status-dialog.tsx`, `duplicate-summary-panel.tsx`;
-  `components/documents/documents-view.tsx`, `document-preview.tsx`, `document-gallery.tsx`,
-  `document-drawer.tsx`, `document-upload-dialog.tsx`; `components/shared/intake-subnav.tsx`.
-- Removed superseded `beneficiary-form-dialog.tsx` and `beneficiary-detail-sheet.tsx`.
-- Demo assets: five safe portrait photos under `public/demo/photos/` and five fictional document
-  mockups under `public/demo/documents/` (NID card, birth certificate, income certificate, house
-  damage photo, land record).
-
-### Documentation
-
-- [`docs/PHASE_06_BENEFICIARIES_APPLICATIONS.md`](./docs/PHASE_06_BENEFICIARIES_APPLICATIONS.md) —
-  full module reference, duplicate-detection table, permissions and verification.
-- `README.md` and this file updated for Phase 06 and `DATA_VERSION` v6.
+`DATA_VERSION` is **`v12`** (`rdfps:v12:*`). Phase 13 adds the `settings` collection and new audit
+and user fields; older `rdfps:v11:*` demo data is ignored and a fresh seed is created.
 
 ## Known limitations (by design for this stage)
 
-- Authentication, sessions, authorization, all intake data and document metadata are browser-local
-  (`localStorage`, `rdfps:v6:*`); uploaded files are stored as metadata only and there is no
-  server-side file storage or production security.
-- Duplicate detection is a deterministic simulation over in-memory collections, not a certified
-  identity matching service.
-- Draft saving validates the complete application schema, so a partially completed step cannot be
-  saved as a draft.
-- Analytics are computed client-side from full repository collections; a real backend would move
-  aggregation into database queries.
-- Planned modules (Verification, Eligibility, Distribution, Inventory, Relief Packages, Fraud
-  Monitoring, Complaints, Reports, Field Officers, Users, Settings) still render the shared
-  placeholder page.
+- Authentication, sessions, authorization, settings, all data and report calculations are
+  browser-local (`localStorage`, `rdfps:v12:*`). `runTransaction` simulates database atomicity in
+  memory.
+- Demo password reset is simulated — no credential is stored and sign-in remains limited to the
+  three canonical demo accounts; accounts created in User management are workspace records.
+- The permission matrix is read-only; changing permissions requires editing the central policy.
+- “Restore seed data” preserves workspace accounts (including officer coverage/work status) and
+  system settings while resetting operational collections.
+- The audit IP address is a fixed placeholder (`127.0.0.1 (demo placeholder)`).
+- Reports remain browser-computed; PDF export uses jsPDF's built-in Helvetica font.
+- All 19 navigation modules are now ready; no further phases are started.
 
-## Recommended next phase
+## Status
 
-**Phase 07 — Verification, eligibility & distribution workflows**
-1. `/verification` field workspace for applications in `PENDING_VERIFICATION`, recording visit
-   outcomes through the verification repository.
-2. `/eligibility` workspace built on `evaluateBeneficiaryEligibility` and campaign eligibility
-   rules, exposing the checks now shown on application and profile pages.
-3. Distribution scheduling for `ELIGIBLE` households that calls
-   `campaignService.assertCampaignAcceptsDistributions` before creating dispatch records.
+Phase 13 complete. No further phases started.

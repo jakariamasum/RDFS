@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { SectionPanel } from '@/components/shared/section-panel'
 import { Button } from '@/components/ui/button'
 import { getErrorMessage, portalService, type Actor } from '@/lib/services'
+import { NOTIFICATION_CATEGORY_META, NOTIFICATION_CHANNEL_META } from '@/lib/constants/notifications'
 import type { Notification } from '@/lib/types'
 import { formatRelativeTime } from '@/lib/utils/format'
 import { cn } from '@/lib/utils'
@@ -91,6 +92,9 @@ export function PortalNoticesPanel({ actor, notifications, onChanged }: PortalNo
                     )}
                   />
                   <span className="min-w-0 flex-1">
+                    <span className="block text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+                      {NOTIFICATION_CATEGORY_META[notification.category].label}
+                    </span>
                     <span
                       className={cn(
                         'block text-sm leading-snug text-foreground',
@@ -106,6 +110,14 @@ export function PortalNoticesPanel({ actor, notifications, onChanged }: PortalNo
                       {formatRelativeTime(notification.createdAt)}
                       {notification.read ? '' : ' · Select to mark as read'}
                     </span>
+                    {notification.channels.some((channel) => channel !== 'IN_APP') && (
+                      <span className="mt-0.5 block text-[10px] text-muted-foreground">
+                        {notification.channels
+                          .filter((channel) => channel !== 'IN_APP')
+                          .map((channel) => `${NOTIFICATION_CHANNEL_META[channel].label} (simulated)`)
+                          .join(' · ')}
+                      </span>
+                    )}
                   </span>
                 </span>
               </button>

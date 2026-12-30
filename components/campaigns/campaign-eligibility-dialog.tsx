@@ -34,6 +34,10 @@ function toFieldErrors(error: {
     requireVerifiedHousehold: error.fieldErrors.requireVerifiedHousehold?.[0],
     requireApprovedApplication: error.fieldErrors.requireApprovedApplication?.[0],
     excludeOpenFraudAlerts: error.fieldErrors.excludeOpenFraudAlerts?.[0],
+    requireAffectedArea: error.fieldErrors.requireAffectedArea?.[0],
+    requireVerifiedApplication: error.fieldErrors.requireVerifiedApplication?.[0],
+    requireRequiredDocuments: error.fieldErrors.requireRequiredDocuments?.[0],
+    requireNoConfirmedDuplicate: error.fieldErrors.requireNoConfirmedDuplicate?.[0],
   }
 }
 

@@ -10,10 +10,7 @@ import {
 
 import { isApplicationApproved, isApplicationPending } from '@/lib/constants/applications'
 import { isOfficerAssignedToCampaign } from '@/lib/constants/campaigns'
-import {
-  INVENTORY_UNIT_LABELS,
-  VERIFICATION_METHOD_LABELS,
-} from '@/lib/constants/labels'
+import { VERIFICATION_METHOD_LABELS } from '@/lib/constants/labels'
 import { formatLocationShort } from '@/lib/constants/locations'
 import { repositories } from '@/lib/repositories'
 import type {
@@ -195,21 +192,21 @@ function groupBy<T>(items: T[], keyOf: (item: T) => UUID): Map<UUID, T[]> {
 }
 
 function deliveryDate(distribution: Distribution): string | null {
-  return distribution.deliveredAt ?? distribution.scheduledAt
+  return distribution.completedAt ?? distribution.distributionDate
 }
 
-/** Delivered records first (newest first), then upcoming deliveries (soonest first). */
+/** Completed records first (newest first), then open deliveries (soonest first). */
 function compareDistributionActivity(a: Distribution, b: Distribution): number {
   const rank = (distribution: Distribution) =>
-    distribution.status === 'DELIVERED' ? 0 : distribution.status === 'CANCELLED' ? 2 : 1
+    distribution.status === 'COMPLETED' ? 0 : distribution.status === 'CANCELLED' ? 2 : 1
   const rankDelta = rank(a) - rank(b)
   if (rankDelta !== 0) return rankDelta
   if (rank(a) === 0) {
-    const left = a.deliveredAt ?? ''
-    const right = b.deliveredAt ?? ''
+    const left = a.completedAt ?? ''
+    const right = b.completedAt ?? ''
     return left < right ? 1 : left > right ? -1 : 0
   }
-  return a.scheduledAt < b.scheduledAt ? -1 : a.scheduledAt > b.scheduledAt ? 1 : 0
+  return a.distributionDate < b.distributionDate ? -1 : a.distributionDate > b.distributionDate ? 1 : 0
 }
 
 function isLowStock(item: InventoryItem): boolean {
@@ -325,13 +322,12 @@ export const dashboardService = {
 
     /* ------------------------------ Distribution ---------------------------- */
     const delivered = distributions.filter(
-      (distribution) => distribution.status === 'DELIVERED' && distribution.deliveredAt,
+      (distribution) => distribution.status === 'COMPLETED' && distribution.completedAt,
     )
     const deliveredInPeriod = delivered.filter((distribution) =>
-      inRange(distribution.deliveredAt, range),
+      inRange(distribution.completedAt, range),
     )
-    const distributionValue = (distribution: Distribution) =>
-      distribution.quantity * (inventoryById.get(distribution.inventoryItemId)?.unitCostBdt ?? 0)
+    const distributionValue = (distribution: Distribution) => distribution.estimatedValueBdt
     const distributionValueBdt = sumBy(deliveredInPeriod, distributionValue)
     const deliveredHouseholds = new Set(deliveredInPeriod.map((item) => item.beneficiaryId)).size
 
@@ -371,7 +367,7 @@ export const dashboardService = {
       )
       .sort((a, b) => (a.detectedAt < b.detectedAt ? 1 : -1))
     const pendingComplaints = complaints.filter((complaint) =>
-      ['OPEN', 'IN_REVIEW', 'ESCALATED'].includes(complaint.status),
+      ['SUBMITTED', 'UNDER_REVIEW', 'ASSIGNED', 'INVESTIGATING'].includes(complaint.status),
     )
 
     /* --------------------------------- Charts ------------------------------- */
@@ -380,13 +376,13 @@ export const dashboardService = {
     const distributionTrend: MonthlyDistributionPoint[] = buckets.map((bucket) => {
       const deliveredInBucket = delivered.filter(
         (distribution) =>
-          inRange(distribution.deliveredAt, range) && inBucket(distribution.deliveredAt, bucket),
+          inRange(distribution.completedAt, range) && inBucket(distribution.completedAt, bucket),
       )
       const scheduledInBucket = distributions.filter(
         (distribution) =>
           distribution.status !== 'CANCELLED' &&
-          inRange(distribution.scheduledAt, range) &&
-          inBucket(distribution.scheduledAt, bucket),
+          inRange(distribution.distributionDate, range) &&
+          inBucket(distribution.distributionDate, bucket),
       )
       return {
         month: bucket.key,
@@ -445,12 +441,14 @@ export const dashboardService = {
 
     const consumption = new Map<UUID, { deliveries: number; valueBdt: number }>()
     deliveredInPeriod.forEach((distribution) => {
-      const item = inventoryById.get(distribution.inventoryItemId)
-      if (!item) return
-      const current = consumption.get(item.category) ?? { deliveries: 0, valueBdt: 0 }
-      current.deliveries += 1
-      current.valueBdt += distributionValue(distribution)
-      consumption.set(item.category, current)
+      distribution.items.forEach((line) => {
+        const category = line.category ?? inventoryById.get(line.inventoryItemId)?.category
+        if (!category) return
+        const current = consumption.get(category) ?? { deliveries: 0, valueBdt: 0 }
+        current.deliveries += 1
+        current.valueBdt += line.lineValueBdt
+        consumption.set(category, current)
+      })
     })
     const inventoryConsumption: InventoryConsumptionPoint[] = INVENTORY_CATEGORIES.map((category) => {
       const entry = consumption.get(category)
@@ -466,7 +464,6 @@ export const dashboardService = {
       .slice(0, 6)
       .map((distribution) => {
         const beneficiary = beneficiaryById.get(distribution.beneficiaryId)
-        const item = inventoryById.get(distribution.inventoryItemId)
         return {
           id: distribution.id,
           code: distribution.code,
@@ -475,14 +472,14 @@ export const dashboardService = {
           beneficiaryId: distribution.beneficiaryId,
           beneficiaryName: beneficiary?.fullName ?? 'Unknown household',
           beneficiaryCode: beneficiary?.code ?? '—',
-          itemName: item?.name ?? 'Relief item',
-          unit: distribution.unit,
-          quantity: distribution.quantity,
+          packageName: distribution.packageName,
+          itemCount: distribution.items.length,
+          totalQuantity: distribution.totalQuantity,
           valueBdt: distributionValue(distribution),
           status: distribution.status,
-          scheduledAt: distribution.scheduledAt,
-          deliveredAt: distribution.deliveredAt,
-          officerName: userById.get(distribution.officerId)?.name ?? 'Field officer',
+          scheduledAt: distribution.distributionDate,
+          deliveredAt: distribution.completedAt,
+          officerName: userById.get(distribution.officerId)?.name ?? distribution.officerName,
         }
       })
 
@@ -768,18 +765,17 @@ export const dashboardService = {
       ['SCHEDULED', 'IN_PROGRESS'].includes(verification.status),
     )
     const delivered = distributions.filter(
-      (distribution) => distribution.status === 'DELIVERED' && distribution.deliveredAt,
+      (distribution) => distribution.status === 'COMPLETED' && distribution.completedAt,
     )
     const deliveredInPeriod = delivered.filter((distribution) =>
-      inRange(distribution.deliveredAt, range),
+      inRange(distribution.completedAt, range),
     )
     const aidValueInPeriodBdt = sumBy(
       deliveredInPeriod,
-      (distribution) =>
-        distribution.quantity * (inventoryById.get(distribution.inventoryItemId)?.unitCostBdt ?? 0),
+      (distribution) => distribution.estimatedValueBdt,
     )
     const pendingDistributions = distributions.filter((distribution) =>
-      ['PLANNED', 'IN_TRANSIT'].includes(distribution.status),
+      ['PENDING', 'CONFIRMED'].includes(distribution.status),
     )
 
     const stats: FieldOfficerStats = {
@@ -887,25 +883,24 @@ export const dashboardService = {
     const distributionActivitiesUpcoming: OfficerActivity[] = distributions
       .filter(
         (distribution) =>
-          ['PLANNED', 'IN_TRANSIT'].includes(distribution.status) &&
-          new Date(distribution.scheduledAt).getTime() >= dayStart,
+          ['PENDING', 'CONFIRMED'].includes(distribution.status) &&
+          new Date(distribution.distributionDate).getTime() >= dayStart,
       )
       .map((distribution) => {
         const beneficiary = beneficiaryById.get(distribution.beneficiaryId)
-        const item = inventoryById.get(distribution.inventoryItemId)
         return {
           id: `distribution:${distribution.id}`,
           kind: 'DISTRIBUTION' as const,
           title:
-            distribution.status === 'IN_TRANSIT'
-              ? 'Relief delivery in transit'
-              : 'Scheduled relief delivery',
+            distribution.status === 'CONFIRMED'
+              ? 'Relief handover confirmed'
+              : 'Distribution pending confirmation',
           subject: beneficiary?.fullName ?? 'Household',
           campaignTitle: campaignById.get(distribution.campaignId)?.title ?? 'Unknown campaign',
-          location: beneficiary ? formatLocationShort(beneficiary.location) : '—',
-          scheduledAt: distribution.scheduledAt,
+          location: distribution.locationLabel || (beneficiary ? formatLocationShort(beneficiary.location) : '—'),
+          scheduledAt: distribution.distributionDate,
           status: distribution.status,
-          meta: `${item?.name ?? 'Relief item'} · ${formatNumber(distribution.quantity)} ${INVENTORY_UNIT_LABELS[distribution.unit]}`,
+          meta: `${distribution.packageName} · ${formatNumber(distribution.totalQuantity)} units in ${distribution.items.length} item line${distribution.items.length === 1 ? '' : 's'}`,
         }
       })
 
@@ -959,19 +954,18 @@ export const dashboardService = {
       .slice(0, 6)
       .map((distribution) => {
         const beneficiary = beneficiaryById.get(distribution.beneficiaryId)
-        const item = inventoryById.get(distribution.inventoryItemId)
         return {
           id: distribution.id,
           code: distribution.code,
           beneficiaryName: beneficiary?.fullName ?? 'Unknown household',
           beneficiaryCode: beneficiary?.code ?? '—',
           campaignTitle: campaignById.get(distribution.campaignId)?.title ?? 'Unknown campaign',
-          itemName: item?.name ?? 'Relief item',
-          unit: distribution.unit,
-          quantity: distribution.quantity,
+          packageName: distribution.packageName,
+          itemCount: distribution.items.length,
+          totalQuantity: distribution.totalQuantity,
           status: distribution.status,
-          scheduledAt: distribution.scheduledAt,
-          deliveredAt: distribution.deliveredAt,
+          scheduledAt: distribution.distributionDate,
+          deliveredAt: distribution.completedAt,
         }
       })
 

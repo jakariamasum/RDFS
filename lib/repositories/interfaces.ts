@@ -1,6 +1,7 @@
 import type {
   Application,
   ApplicationQuery,
+  AppSettings,
   AuditLog,
   AuditQuery,
   Beneficiary,
@@ -15,12 +16,18 @@ import type {
   CreateCampaignDto,
   CreateDocumentDto,
   Distribution,
+  DistributionEntitlement,
   DocumentQuery,
   DuplicateReviewRecord,
+  EligibilityAssessment,
   FraudAlert,
+  FraudRule,
   InventoryItem,
+  InventoryTransaction,
   Notification,
+  NotificationPreference,
   PaginatedResult,
+  ReliefPackage,
   UpdateApplicationDto,
   UpdateBeneficiaryDto,
   UpdateCampaignDto,
@@ -28,6 +35,7 @@ import type {
   User,
   UUID,
   Verification,
+  VerificationCase,
 } from '@/lib/types'
 
 /**
@@ -40,6 +48,8 @@ export interface UserRepository {
   findAll(): Promise<User[]>
   findById(id: UUID): Promise<User | null>
   findByEmail(email: string): Promise<User | null>
+  create(data: User): Promise<User>
+  update(id: UUID, data: Partial<Omit<User, 'id' | 'createdAt'>>): Promise<User>
 }
 
 export interface CampaignRepository {
@@ -101,11 +111,117 @@ export interface VerificationRepository {
   findAll(): Promise<Verification[]>
   findByBeneficiaryId(beneficiaryId: UUID): Promise<Verification[]>
   findByCampaignId(campaignId: UUID): Promise<Verification[]>
+  findByApplicationId(applicationId: UUID): Promise<Verification | null>
+  create(data: Omit<Verification, 'id'>): Promise<Verification>
+  update(
+    id: UUID,
+    data: Partial<Pick<Verification, 'officerId' | 'status' | 'score' | 'scheduledAt' | 'completedAt' | 'findings' | 'method'>>,
+  ): Promise<Verification>
+}
+
+export interface VerificationCaseRepository {
+  findAll(): Promise<VerificationCase[]>
+  findById(id: UUID): Promise<VerificationCase | null>
+  findByApplicationId(applicationId: UUID): Promise<VerificationCase | null>
+  findByBeneficiaryId(beneficiaryId: UUID): Promise<VerificationCase[]>
+  findByCampaignId(campaignId: UUID): Promise<VerificationCase[]>
+  create(data: Omit<VerificationCase, 'id' | 'code' | 'createdAt' | 'updatedAt'>): Promise<VerificationCase>
+  update(id: UUID, data: Partial<VerificationCase>): Promise<VerificationCase>
+}
+
+export interface EligibilityAssessmentRepository {
+  findAll(): Promise<EligibilityAssessment[]>
+  findById(id: UUID): Promise<EligibilityAssessment | null>
+  findByApplicationId(applicationId: UUID): Promise<EligibilityAssessment[]>
+  findByBeneficiaryId(beneficiaryId: UUID): Promise<EligibilityAssessment[]>
+  findByCampaignId(campaignId: UUID): Promise<EligibilityAssessment[]>
+  create(
+    data: Omit<EligibilityAssessment, 'id' | 'code' | 'updatedAt'>,
+  ): Promise<EligibilityAssessment>
+  update(
+    id: UUID,
+    data: Partial<Pick<EligibilityAssessment, 'result' | 'explanation' | 'criteria' | 'reviewedById' | 'reviewedByName' | 'reviewedAt' | 'overrides' | 'history'>>,
+  ): Promise<EligibilityAssessment>
+}
+
+export interface StockOperationSnapshot {
+  items: InventoryItem[]
+  transactions: InventoryTransaction[]
+}
+
+export interface StockOperationOutcome<T> {
+  items: InventoryItem[]
+  transactions: InventoryTransaction[]
+  result: T
 }
 
 export interface InventoryRepository {
   findAll(): Promise<InventoryItem[]>
   findById(id: UUID): Promise<InventoryItem | null>
+  findByProductKey(productKey: string): Promise<InventoryItem[]>
+  create(data: Omit<InventoryItem, 'id'>): Promise<InventoryItem>
+  update(
+    id: UUID,
+    data: Partial<
+      Pick<
+        InventoryItem,
+        | 'sku'
+        | 'productKey'
+        | 'name'
+        | 'category'
+        | 'description'
+        | 'unit'
+        | 'reorderLevel'
+        | 'warehouse'
+        | 'unitCostBdt'
+        | 'expiryDate'
+        | 'status'
+      >
+    >,
+  ): Promise<InventoryItem>
+  /**
+   * Simulated atomic operation across the inventory and stock-ledger tables.
+   * The mock adapter commits both tables together when `work` returns and
+   * leaves them untouched (rolled back) if it throws — mirroring a database
+   * transaction. Services put every stock-changing calculation inside `work`.
+   */
+  runStockOperation<T>(
+    work: (snapshot: StockOperationSnapshot) => StockOperationOutcome<T>,
+  ): Promise<T>
+}
+
+export interface InventoryTransactionRepository {
+  findAll(): Promise<InventoryTransaction[]>
+  findByItemId(itemId: UUID): Promise<InventoryTransaction[]>
+}
+
+export interface ReliefPackageRepository {
+  findAll(): Promise<ReliefPackage[]>
+  findById(id: UUID): Promise<ReliefPackage | null>
+  create(data: Omit<ReliefPackage, 'id' | 'code' | 'createdAt' | 'updatedAt'>): Promise<ReliefPackage>
+  update(
+    id: UUID,
+    data: Partial<
+      Omit<ReliefPackage, 'id' | 'code' | 'createdAt' | 'createdBy' | 'createdByName'>
+    >,
+  ): Promise<ReliefPackage>
+}
+
+export interface DistributionTransactionSnapshot {
+  distributions: Distribution[]
+  entitlements: DistributionEntitlement[]
+  inventory: InventoryItem[]
+  inventoryTransactions: InventoryTransaction[]
+  auditLogs: AuditLog[]
+}
+
+export interface DistributionTransactionOutcome<T> {
+  distributions: Distribution[]
+  entitlements: DistributionEntitlement[]
+  inventory: InventoryItem[]
+  inventoryTransactions: InventoryTransaction[]
+  auditLogs: AuditLog[]
+  result: T
 }
 
 export interface DistributionRepository {
@@ -113,33 +229,100 @@ export interface DistributionRepository {
   findById(id: UUID): Promise<Distribution | null>
   findByBeneficiaryId(beneficiaryId: UUID): Promise<Distribution[]>
   findByCampaignId(campaignId: UUID): Promise<Distribution[]>
-  /** Cancels PLANNED and IN_TRANSIT distributions for a campaign and returns the updated rows. */
-  cancelOpenForCampaign(campaignId: UUID): Promise<Distribution[]>
+  /**
+   * Simulated all-or-nothing transaction across distributions, entitlements,
+   * inventory, the stock ledger and audit records. The mock adapter commits
+   * every table together when `work` returns and restores each snapshot if it
+   * throws, mirroring a single database transaction.
+   */
+  runTransaction<T>(
+    work: (snapshot: DistributionTransactionSnapshot) => DistributionTransactionOutcome<T>,
+  ): Promise<T>
+}
+
+export interface DistributionEntitlementRepository {
+  findAll(): Promise<DistributionEntitlement[]>
+  findById(id: UUID): Promise<DistributionEntitlement | null>
+  findByKey(key: string): Promise<DistributionEntitlement | null>
+  findByCampaignId(campaignId: UUID): Promise<DistributionEntitlement[]>
+  findByBeneficiaryId(beneficiaryId: UUID): Promise<DistributionEntitlement[]>
 }
 
 export interface FraudAlertRepository {
   findAll(): Promise<FraudAlert[]>
   findById(id: UUID): Promise<FraudAlert | null>
   findByBeneficiaryId(beneficiaryId: UUID): Promise<FraudAlert[]>
+  create(data: Omit<FraudAlert, 'id'>): Promise<FraudAlert>
+  createMany(data: Omit<FraudAlert, 'id'>[]): Promise<FraudAlert[]>
+  update(id: UUID, data: Partial<Omit<FraudAlert, 'id' | 'code'>>): Promise<FraudAlert>
+}
+
+export interface FraudRuleRepository {
+  findAll(): Promise<FraudRule[]>
+  findById(id: UUID): Promise<FraudRule | null>
+  findByCode(code: string): Promise<FraudRule | null>
+  update(
+    id: UUID,
+    data: Partial<
+      Pick<
+        FraudRule,
+        | 'name'
+        | 'description'
+        | 'severity'
+        | 'enabled'
+        | 'threshold'
+        | 'lastExecutedAt'
+        | 'lastRunEvaluated'
+        | 'lastRunMatches'
+        | 'lastRunNewAlerts'
+        | 'lastRunDurationMs'
+        | 'totalRuns'
+        | 'totalMatches'
+        | 'updatedAt'
+        | 'updatedByName'
+      >
+    >,
+  ): Promise<FraudRule>
 }
 
 export interface ComplaintRepository {
   findAll(): Promise<Complaint[]>
   findById(id: UUID): Promise<Complaint | null>
   findByBeneficiaryId(beneficiaryId: UUID): Promise<Complaint[]>
+  findByCampaignId(campaignId: UUID): Promise<Complaint[]>
+  create(data: Complaint): Promise<Complaint>
+  update(
+    id: UUID,
+    data: Partial<Omit<Complaint, 'id' | 'code' | 'beneficiaryId' | 'submittedAt'>>,
+  ): Promise<Complaint>
 }
 
 export interface NotificationRepository {
   findByUser(userId: UUID): Promise<Notification[]>
+  findById(id: UUID): Promise<Notification | null>
   create(data: Omit<Notification, 'id' | 'createdAt'>): Promise<Notification>
+  createMany(data: Array<Omit<Notification, 'id' | 'createdAt'>>): Promise<Notification[]>
   markRead(id: UUID, read: boolean): Promise<Notification | null>
   markAllRead(userId: UUID): Promise<void>
+}
+
+export interface NotificationPreferenceRepository {
+  findByUser(userId: UUID): Promise<NotificationPreference | null>
+  upsert(
+    userId: UUID,
+    data: Pick<NotificationPreference, 'categories' | 'channels' | 'updatedAt'>,
+  ): Promise<NotificationPreference>
 }
 
 export interface AuditLogRepository {
   findMany(query: AuditQuery): Promise<PaginatedResult<AuditLog>>
   recent(limit: number): Promise<AuditLog[]>
   append(entry: Omit<AuditLog, 'id' | 'createdAt'>): Promise<AuditLog>
+}
+
+export interface SettingsRepository {
+  get(): Promise<AppSettings | null>
+  save(settings: AppSettings): Promise<AppSettings>
 }
 
 export interface Repositories {
@@ -150,10 +333,18 @@ export interface Repositories {
   documents: DocumentRepository
   duplicateReviews: DuplicateReviewRepository
   verifications: VerificationRepository
+  verificationCases: VerificationCaseRepository
+  eligibilityAssessments: EligibilityAssessmentRepository
   inventory: InventoryRepository
+  inventoryTransactions: InventoryTransactionRepository
+  reliefPackages: ReliefPackageRepository
   distributions: DistributionRepository
+  distributionEntitlements: DistributionEntitlementRepository
   fraudAlerts: FraudAlertRepository
+  fraudRules: FraudRuleRepository
   complaints: ComplaintRepository
   notifications: NotificationRepository
+  notificationPreferences: NotificationPreferenceRepository
   auditLogs: AuditLogRepository
+  settings: SettingsRepository
 }

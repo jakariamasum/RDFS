@@ -62,7 +62,9 @@ import {
   CAMPAIGN_CATEGORY_LABELS,
   CAMPAIGN_STATUS_META,
   DISASTER_TYPE_LABELS,
+  ELIGIBILITY_RESULT_META,
   ELIGIBILITY_STATUS_META,
+  VERIFICATION_CASE_STATUS_META,
 } from '@/lib/constants/labels'
 import { hasPermission } from '@/lib/constants/permissions'
 import { applicationService, getErrorMessage, userService } from '@/lib/services'
@@ -188,6 +190,8 @@ export function ApplicationDetailView({ applicationId }: { applicationId: string
     eligibility,
     activity,
     allowedTransitions,
+    verificationCase,
+    eligibilityAssessment,
   } = data
   const statusMeta = APPLICATION_STATUS_META[application.status]
   const isDraft = application.status === 'DRAFT'
@@ -646,6 +650,52 @@ export function ApplicationDetailView({ applicationId }: { applicationId: string
                       Evaluated against the campaign&apos;s configured rules. Duplicate matches are
                       advisory and never change this assessment automatically.
                     </p>
+                  </div>
+                )}
+
+                {(verificationCase || eligibilityAssessment) && (
+                  <div className="space-y-2 border-t border-border pt-4">
+                    <p className="text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
+                      Verification &amp; assessment workflow
+                    </p>
+                    {verificationCase && (
+                      <Link
+                        href={`/verification/${verificationCase.id}`}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-border px-3.5 py-2.5 transition-colors hover:border-primary/30 hover:bg-muted/40"
+                      >
+                        <span className="min-w-0">
+                          <span className="block text-[11px] text-muted-foreground">Field verification case</span>
+                          <span className="font-mono text-xs font-medium text-primary">
+                            {verificationCase.code}
+                          </span>
+                        </span>
+                        <StatusBadge
+                          label={VERIFICATION_CASE_STATUS_META[verificationCase.status].label}
+                          tone={VERIFICATION_CASE_STATUS_META[verificationCase.status].tone}
+                          withDot={false}
+                        />
+                      </Link>
+                    )}
+                    {eligibilityAssessment && (
+                      <Link
+                        href={`/eligibility/${eligibilityAssessment.id}`}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-border px-3.5 py-2.5 transition-colors hover:border-primary/30 hover:bg-muted/40"
+                      >
+                        <span className="min-w-0">
+                          <span className="block text-[11px] text-muted-foreground">
+                            Eligibility assessment{eligibilityAssessment.overrides.length > 0 ? ' · overridden' : ''}
+                          </span>
+                          <span className="font-mono text-xs font-medium text-primary">
+                            {eligibilityAssessment.code}
+                          </span>
+                        </span>
+                        <StatusBadge
+                          label={ELIGIBILITY_RESULT_META[eligibilityAssessment.result].label}
+                          tone={ELIGIBILITY_RESULT_META[eligibilityAssessment.result].tone}
+                          withDot={false}
+                        />
+                      </Link>
+                    )}
                   </div>
                 )}
               </div>

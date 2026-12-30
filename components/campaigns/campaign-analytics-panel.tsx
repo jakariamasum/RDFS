@@ -93,10 +93,11 @@ export function CampaignAnalyticsPanel({ data }: { data: CampaignDetailData }) {
   ]
 
   const distributionCounts: Record<DistributionStatus, number> = {
-    PLANNED: data.distributions.filter((row) => row.status === 'PLANNED').length,
-    IN_TRANSIT: data.distributions.filter((row) => row.status === 'IN_TRANSIT').length,
-    DELIVERED: data.distributions.filter((row) => row.status === 'DELIVERED').length,
+    PENDING: data.distributions.filter((row) => row.status === 'PENDING').length,
+    CONFIRMED: data.distributions.filter((row) => row.status === 'CONFIRMED').length,
+    COMPLETED: data.distributions.filter((row) => row.status === 'COMPLETED').length,
     CANCELLED: data.distributions.filter((row) => row.status === 'CANCELLED').length,
+    REQUIRES_REVIEW: data.distributions.filter((row) => row.status === 'REQUIRES_REVIEW').length,
   }
   return (
     <div className="space-y-4">
@@ -221,7 +222,7 @@ export function CampaignAnalyticsPanel({ data }: { data: CampaignDetailData }) {
 
         <SectionPanel
           title="Distribution outcomes"
-          description="Status of every relief item recorded against this campaign."
+          description="Status of every relief package distribution recorded against this campaign."
         >
           <ul className="space-y-3">
             {DISTRIBUTION_STATUSES.map((status) => {

@@ -23,11 +23,12 @@ import {
 
 const SHORT_LABELS: Record<InventoryCategory, string> = {
   FOOD: 'Food',
-  MEDICAL: 'Medical',
+  WATER: 'Water',
+  MEDICINE: 'Medicine',
+  HYGIENE: 'Hygiene',
+  CLOTHING: 'Clothing',
   SHELTER: 'Shelter',
-  EDUCATION: 'Education',
-  WASH: 'WASH',
-  WINTER: 'Winter',
+  OTHER: 'Other',
 }
 
 export function InventoryConsumptionChart({

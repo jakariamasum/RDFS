@@ -1,4 +1,5 @@
 import { isApplicationApproved, isApplicationRejected } from '@/lib/constants/applications'
+import { COMPLAINT_OPEN_STATUSES } from '@/lib/constants/complaints'
 import { VERIFICATION_METHOD_LABELS } from '@/lib/constants/labels'
 import { repositories } from '@/lib/repositories'
 import type {
@@ -8,25 +9,30 @@ import type {
   ApprovedReliefPackage,
   BeneficiaryPortalData,
   BeneficiaryPortalSummary,
+  Campaign,
   Distribution,
-  InventoryItem,
+  DistributionStatus,
+  PortalCampaignOption,
+  PortalPackageStatus,
+
   ReliefPackageItem,
-  ReliefPackageStatus,
   UUID,
   Verification,
 } from '@/lib/types'
 import { formatDate, formatDateTime } from '@/lib/utils/format'
 import type { Actor } from './audit.service'
 import { requirePermission } from './authorization'
+import { toBeneficiaryComplaintView } from './complaint.service'
 import { evaluateBeneficiaryEligibility } from './eligibility.service'
 import { ServiceError } from './errors'
 
-const DISTRIBUTION_STATUS_ORDER = {
-  DELIVERED: 0,
-  IN_TRANSIT: 1,
-  PLANNED: 2,
-  CANCELLED: 3,
-} as const
+const DISTRIBUTION_STATUS_ORDER: Record<DistributionStatus, number> = {
+  COMPLETED: 0,
+  CONFIRMED: 1,
+  PENDING: 2,
+  REQUIRES_REVIEW: 3,
+  CANCELLED: 4,
+}
 
 function buildApplicationTimeline(
   application: Application,
@@ -36,20 +42,22 @@ function buildApplicationTimeline(
 ): ApplicationProgressStep[] {
   const active = distributions.filter((distribution) => distribution.status !== 'CANCELLED')
   const delivered = distributions.filter(
-    (distribution) => distribution.status === 'DELIVERED' && distribution.deliveredAt,
+    (distribution) => distribution.status === 'COMPLETED' && distribution.completedAt,
   )
-  const inTransit = active.find((distribution) => distribution.status === 'IN_TRANSIT')
-  const planned = active.find((distribution) => distribution.status === 'PLANNED')
-  const upcoming = inTransit ?? planned
+  const confirmed = active.find((distribution) => distribution.status === 'CONFIRMED')
+  const pending = active.find((distribution) => distribution.status === 'PENDING')
+  const underReview = active.find((distribution) => distribution.status === 'REQUIRES_REVIEW')
+  const upcoming = confirmed ?? pending ?? underReview
   const earliestScheduled =
     active.length > 0
-      ? [...active].sort((a, b) => (a.scheduledAt < b.scheduledAt ? -1 : 1))[0].scheduledAt
+      ? [...active].sort((a, b) => (a.distributionDate < b.distributionDate ? -1 : 1))[0]
+          .distributionDate
       : null
   const latestDelivered =
     delivered.length > 0
       ? [...delivered].sort((a, b) =>
-          (a.deliveredAt ?? '') < (b.deliveredAt ?? '') ? 1 : -1,
-        )[0].deliveredAt
+          (a.completedAt ?? '') < (b.completedAt ?? '') ? 1 : -1,
+        )[0].completedAt
       : null
 
   const draft = application.status === 'DRAFT'
@@ -233,7 +241,7 @@ function buildApplicationTimeline(
     scheduledStep = {
       key: 'scheduled',
       title: 'Distribution scheduled',
-      description: `${active.length} relief ${active.length === 1 ? 'item' : 'items'} scheduled for distribution.`,
+      description: `${active.length} relief package${active.length === 1 ? '' : 's'} scheduled for distribution.`,
       state: 'complete',
       timestamp: earliestScheduled,
     }
@@ -241,7 +249,7 @@ function buildApplicationTimeline(
       deliveredStep = {
         key: 'delivered',
         title: 'Relief delivered',
-        description: `All ${active.length} relief ${active.length === 1 ? 'item was' : 'items were'} delivered to your household.`,
+        description: `All ${active.length} relief package${active.length === 1 ? ' was' : 's were'} delivered to your household.`,
         state: 'complete',
         timestamp: latestDelivered,
       }
@@ -249,27 +257,35 @@ function buildApplicationTimeline(
       deliveredStep = {
         key: 'delivered',
         title: 'Relief delivered',
-        description: `${delivered.length} of ${active.length} relief items received${
-          upcoming ? `; next delivery scheduled for ${formatDate(upcoming.scheduledAt)}` : ''
+        description: `${delivered.length} of ${active.length} relief packages received${
+          upcoming ? `; next handover scheduled for ${formatDate(upcoming.distributionDate)}` : ''
         }.`,
         state: 'current',
         timestamp: latestDelivered,
       }
-    } else if (inTransit) {
+    } else if (confirmed) {
       deliveredStep = {
         key: 'delivered',
         title: 'Relief delivered',
-        description: 'Your relief items are in transit to the distribution point.',
+        description: `Your relief package is confirmed for handover at ${confirmed.locationLabel} on ${formatDateTime(confirmed.distributionDate)}.`,
         state: 'current',
-        timestamp: inTransit.scheduledAt,
+        timestamp: confirmed.distributionDate,
       }
-    } else if (planned) {
+    } else if (pending) {
       deliveredStep = {
         key: 'delivered',
         title: 'Relief delivered',
-        description: `Delivery is scheduled for ${formatDateTime(planned.scheduledAt)}.`,
+        description: `Handover is scheduled for ${formatDateTime(pending.distributionDate)}.`,
         state: 'current',
-        timestamp: planned.scheduledAt,
+        timestamp: pending.distributionDate,
+      }
+    } else if (underReview) {
+      deliveredStep = {
+        key: 'delivered',
+        title: 'Relief delivered',
+        description: 'Your distribution record is being reviewed by the relief desk.',
+        state: 'current',
+        timestamp: underReview.distributionDate,
       }
     } else {
       deliveredStep = {
@@ -285,14 +301,14 @@ function buildApplicationTimeline(
   return [submittedStep, verificationStep, decisionStep, packageStep, scheduledStep, deliveredStep]
 }
 
-function packageStatusFromItems(items: ReliefPackageItem[]): ReliefPackageStatus {
-  const active = items.filter((item) => item.status !== 'CANCELLED')
+function packageStatusFromItems(items: ReliefPackageItem[]): PortalPackageStatus {
   if (items.length === 0) return 'AWAITING'
+  const active = items.filter((item) => item.status !== 'CANCELLED')
   if (active.length === 0) return 'CANCELLED'
-  if (active.some((item) => item.status === 'IN_TRANSIT')) return 'IN_TRANSIT'
-  if (active.some((item) => item.status === 'PLANNED')) return 'PLANNED'
-  if (active.every((item) => item.status === 'DELIVERED')) return 'DELIVERED'
-  return 'PLANNED'
+  if (active.every((item) => item.status === 'COMPLETED')) return 'COMPLETED'
+  if (active.some((item) => item.status === 'CONFIRMED')) return 'CONFIRMED'
+  if (active.some((item) => item.status === 'PENDING')) return 'PENDING'
+  return 'REQUIRES_REVIEW'
 }
 
 export const portalService = {
@@ -303,30 +319,18 @@ export const portalService = {
       throw new ServiceError('No beneficiary profile is linked to this account. Contact your union digital centre.')
     }
 
-    const [
-      applications,
-      distributions,
-      notifications,
-      complaints,
-      campaigns,
-      inventory,
-      verifications,
-      fraudAlerts,
-    ] = await Promise.all([
-      repositories.applications.findByBeneficiaryId(beneficiary.id),
-      repositories.distributions.findByBeneficiaryId(beneficiary.id),
-      repositories.notifications.findByUser(actor.id),
-      repositories.complaints.findByBeneficiaryId(beneficiary.id),
-      repositories.campaigns.findAll(),
-      repositories.inventory.findAll(),
-      repositories.verifications.findByBeneficiaryId(beneficiary.id),
-      repositories.fraudAlerts.findByBeneficiaryId(beneficiary.id),
-    ])
+    const [applications, distributions, notifications, complaints, campaigns, verifications, fraudAlerts] =
+      await Promise.all([
+        repositories.applications.findByBeneficiaryId(beneficiary.id),
+        repositories.distributions.findByBeneficiaryId(beneficiary.id),
+        repositories.notifications.findByUser(actor.id),
+        repositories.complaints.findByBeneficiaryId(beneficiary.id),
+        repositories.campaigns.findAll(),
+        repositories.verifications.findByBeneficiaryId(beneficiary.id),
+        repositories.fraudAlerts.findByBeneficiaryId(beneficiary.id),
+      ])
 
     const campaignTitles = new Map(campaigns.map((campaign) => [campaign.id, campaign.title]))
-    const inventoryItems = new Map<UUID, InventoryItem>(
-      inventory.map((item) => [item.id, item]),
-    )
     const applicationById = new Map(applications.map((application) => [application.id, application]))
 
     const sortedApplications = [...applications].sort((a, b) =>
@@ -363,20 +367,20 @@ export const portalService = {
     if (latestApproved) {
       const packageItems: ReliefPackageItem[] = distributions
         .filter((distribution) => distribution.campaignId === latestApproved.campaignId)
-        .map((distribution) => {
-          const item = inventoryItems.get(distribution.inventoryItemId)
-          return {
+        .flatMap((distribution) =>
+          distribution.items.map((line) => ({
             distributionId: distribution.id,
-            inventoryItemId: distribution.inventoryItemId,
-            name: item?.name ?? 'Relief item',
-            unit: distribution.unit,
-            quantity: distribution.quantity,
-            valueBdt: distribution.quantity * (item?.unitCostBdt ?? 0),
+            inventoryItemId: line.inventoryItemId,
+            name: line.name,
+            unit: line.unit,
+            quantity: line.quantity,
+            valueBdt: line.lineValueBdt,
             status: distribution.status,
-            scheduledAt: distribution.scheduledAt,
-            deliveredAt: distribution.deliveredAt,
-          }
-        })
+            scheduledAt: distribution.distributionDate,
+            deliveredAt: distribution.completedAt,
+            packageName: distribution.packageName,
+          })),
+        )
         .sort(
           (a, b) =>
             DISTRIBUTION_STATUS_ORDER[a.status] - DISTRIBUTION_STATUS_ORDER[b.status] ||
@@ -415,22 +419,20 @@ export const portalService = {
 
     /* --------------------------------- Summary ------------------------------ */
     const deliveredDistributions = distributions.filter(
-      (distribution) => distribution.status === 'DELIVERED',
+      (distribution) => distribution.status === 'COMPLETED',
     )
-    const openComplaints = complaints.filter(
-      (complaint) => !['RESOLVED', 'CLOSED'].includes(complaint.status),
+    const openComplaints = complaints.filter((complaint) =>
+      COMPLAINT_OPEN_STATUSES.includes(complaint.status),
     ).length
     const summary: BeneficiaryPortalSummary = {
       applicationCount: applications.length,
       approvedApplications: approvedApplications.length,
       deliveredPackages: deliveredDistributions.length,
       upcomingDeliveries: distributions.filter((distribution) =>
-        ['PLANNED', 'IN_TRANSIT'].includes(distribution.status),
+        ['PENDING', 'CONFIRMED', 'REQUIRES_REVIEW'].includes(distribution.status),
       ).length,
       receivedValueBdt: deliveredDistributions.reduce(
-        (total, distribution) =>
-          total +
-          distribution.quantity * (inventoryItems.get(distribution.inventoryItemId)?.unitCostBdt ?? 0),
+        (total, distribution) => total + distribution.estimatedValueBdt,
         0,
       ),
       unreadNotifications: notifications.filter((notification) => !notification.read).length,
@@ -439,20 +441,37 @@ export const portalService = {
       totalComplaints: complaints.length,
     }
 
+    const enrolledCampaigns: PortalCampaignOption[] = beneficiary.campaignIds
+      .map((campaignId) => campaigns.find((campaign) => campaign.id === campaignId))
+      .filter((campaign): campaign is Campaign => Boolean(campaign))
+      .map((campaign) => ({
+        id: campaign.id,
+        code: campaign.code,
+        title: campaign.title,
+        status: campaign.status,
+      }))
+
     return {
       beneficiary,
+      campaigns: enrolledCampaigns,
       applications: applicationsWithCampaign,
-      distributions: distributions.map((distribution) => {
-        const item = inventoryItems.get(distribution.inventoryItemId)
-        return {
-          distribution,
-          campaignTitle: campaignTitles.get(distribution.campaignId) ?? 'Unknown campaign',
-          itemName: item?.name ?? 'Relief item',
-          itemUnit: item?.unit ?? distribution.unit,
-        }
-      }),
+      distributions: distributions.map((distribution) => ({
+        distribution,
+        campaignTitle: campaignTitles.get(distribution.campaignId) ?? 'Unknown campaign',
+        packageName: distribution.packageName,
+        itemCount: distribution.items.length,
+      })),
       notifications,
-      complaints,
+      complaints: [...complaints]
+        .sort((a, b) => (a.submittedAt < b.submittedAt ? 1 : -1))
+        .map((complaint) =>
+          toBeneficiaryComplaintView(
+            complaint,
+            complaint.campaignId
+              ? (campaignTitles.get(complaint.campaignId) ?? 'Relief campaign')
+              : 'General grievance',
+          ),
+        ),
       openComplaints,
       verification: sortedVerifications[0] ?? null,
       verifications: sortedVerifications.map((verification) => {

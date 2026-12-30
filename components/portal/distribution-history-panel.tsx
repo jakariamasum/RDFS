@@ -5,12 +5,12 @@ import { Truck } from 'lucide-react'
 
 import { SectionPanel } from '@/components/shared/section-panel'
 import { StatusBadge } from '@/components/shared/status-badge'
-import { DISTRIBUTION_STATUS_META, INVENTORY_UNIT_LABELS } from '@/lib/constants/labels'
+import { DISTRIBUTION_STATUS_META } from '@/lib/constants/labels'
 import type { BeneficiaryPortalData } from '@/lib/types'
-import { formatDateTime, formatNumber } from '@/lib/utils/format'
+import { formatDateTime } from '@/lib/utils/format'
 import { cn } from '@/lib/utils'
 
-type DeliveryFilter = 'ALL' | 'DELIVERED' | 'UPCOMING'
+type DeliveryFilter = 'ALL' | 'COMPLETED' | 'UPCOMING'
 
 interface DistributionHistoryPanelProps {
   distributions: BeneficiaryPortalData['distributions']
@@ -26,19 +26,19 @@ export function DistributionHistoryPanel({
   const tabs = useMemo(
     () => [
       { key: 'ALL' as const, label: 'All', count: distributions.length },
-      { key: 'DELIVERED' as const, label: 'Delivered', count: summary.deliveredPackages },
+      { key: 'COMPLETED' as const, label: 'Delivered', count: summary.deliveredPackages },
       { key: 'UPCOMING' as const, label: 'Upcoming', count: summary.upcomingDeliveries },
     ],
     [distributions.length, summary.deliveredPackages, summary.upcomingDeliveries],
   )
 
   const filtered = useMemo(() => {
-    if (filter === 'DELIVERED') {
-      return distributions.filter((entry) => entry.distribution.status === 'DELIVERED')
+    if (filter === 'COMPLETED') {
+      return distributions.filter((entry) => entry.distribution.status === 'COMPLETED')
     }
     if (filter === 'UPCOMING') {
       return distributions.filter((entry) =>
-        ['PLANNED', 'IN_TRANSIT'].includes(entry.distribution.status),
+        ['PENDING', 'CONFIRMED', 'REQUIRES_REVIEW'].includes(entry.distribution.status),
       )
     }
     return distributions
@@ -90,7 +90,7 @@ export function DistributionHistoryPanel({
         </div>
       ) : (
         <ul className="divide-y divide-border">
-          {filtered.map(({ distribution, campaignTitle, itemName, itemUnit }) => {
+          {filtered.map(({ distribution, campaignTitle, packageName, itemCount }) => {
             const meta = DISTRIBUTION_STATUS_META[distribution.status]
             return (
               <li
@@ -99,20 +99,19 @@ export function DistributionHistoryPanel({
               >
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-foreground">
-                    {itemName}
+                    {packageName}
                     <span className="font-normal text-muted-foreground tabular-nums">
                       {' '}
-                      · {formatNumber(distribution.quantity)}{' '}
-                      {INVENTORY_UNIT_LABELS[itemUnit] ?? INVENTORY_UNIT_LABELS[distribution.unit]}
+                      · {itemCount} item line{itemCount === 1 ? '' : 's'}
                     </span>
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-muted-foreground text-pretty">
-                    {campaignTitle}
+                    {campaignTitle} · {distribution.locationLabel}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-                    {distribution.deliveredAt
-                      ? `Delivered ${formatDateTime(distribution.deliveredAt)}`
-                      : `Scheduled ${formatDateTime(distribution.scheduledAt)}`}{' '}
+                    {distribution.completedAt
+                      ? `Delivered ${formatDateTime(distribution.completedAt)}`
+                      : `Scheduled ${formatDateTime(distribution.distributionDate)}`}{' '}
                     · <span className="font-mono text-[11px]">{distribution.code}</span>
                   </p>
                 </div>

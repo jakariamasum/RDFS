@@ -57,7 +57,7 @@ export function ApprovedPackagePanel({ reliefPackage }: { reliefPackage: Approve
                 const itemMeta = DISTRIBUTION_STATUS_META[item.status]
                 return (
                   <li
-                    key={item.distributionId}
+                    key={`${item.distributionId}-${item.inventoryItemId}`}
                     className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
                   >
                     <div className="min-w-0">

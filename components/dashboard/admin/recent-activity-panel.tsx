@@ -1,9 +1,11 @@
 import {
   CircleCheck,
+  KeyRound,
   LogOut,
   Pencil,
   Plus,
   RotateCw,
+  ShieldCheck,
   Trash2,
   UserRound,
   type LucideIcon,
@@ -22,6 +24,8 @@ const ACTIVITY_ICONS: Record<AuditAction, LucideIcon> = {
   LOGIN: UserRound,
   LOGOUT: LogOut,
   RESET_DATA: RotateCw,
+  ROLE_CHANGE: ShieldCheck,
+  PASSWORD_RESET: KeyRound,
 }
 
 const ACTIVITY_TONES: Record<AuditAction, Tone> = {
@@ -32,6 +36,8 @@ const ACTIVITY_TONES: Record<AuditAction, Tone> = {
   LOGIN: 'neutral',
   LOGOUT: 'neutral',
   RESET_DATA: 'danger',
+  ROLE_CHANGE: 'warning',
+  PASSWORD_RESET: 'warning',
 }
 
 export function RecentActivityPanel({ entries }: { entries: AuditLog[] }) {

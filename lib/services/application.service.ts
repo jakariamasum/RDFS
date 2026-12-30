@@ -46,6 +46,7 @@ import {
   type ApplicationFormValues,
 } from '@/lib/validations/application'
 import { auditService, type Actor } from './audit.service'
+import { dispatchNotification } from './notification.service'
 import {
   getAssignedCampaignIds,
   requirePermission,
@@ -58,6 +59,7 @@ import {
 } from './duplicate-detection'
 import { evaluateBeneficiaryEligibility } from './eligibility.service'
 import { PermissionError, ServiceError } from './errors'
+import { ensureVerificationCaseForApplication } from './verification.service'
 
 /* -------------------------------------------------------------------------- */
 /*                                  Helpers                                   */
@@ -320,13 +322,26 @@ async function applicationStatusNotification(
     },
   }
   const content = messages[status]
-  await repositories.notifications.create({
+  const category =
+    status === 'VERIFIED'
+      ? 'VERIFICATION_UPDATE'
+      : status === 'ELIGIBLE' || status === 'INELIGIBLE' || status === 'REJECTED'
+        ? 'ELIGIBILITY_DECISION'
+        : 'APPLICATION_UPDATE'
+  await dispatchNotification({
     userId: beneficiary.userId,
+    category,
     title: content.title,
     message: content.message,
-    type: content.type,
-    read: false,
+    severity: content.type,
     href: '/portal',
+    related: {
+      type: category === 'VERIFICATION_UPDATE' ? 'VERIFICATION' : category === 'ELIGIBILITY_DECISION' ? 'ELIGIBILITY' : 'APPLICATION',
+      id: application.id,
+      label: application.code,
+      href: '/portal',
+    },
+    source: `application:${status.toLowerCase()}`,
   })
 }
 
@@ -760,6 +775,10 @@ export const applicationService = {
       }
     }
 
+    if (to === 'PENDING_VERIFICATION' && application.status !== 'PENDING_VERIFICATION') {
+      await ensureVerificationCaseForApplication(updated, actor)
+    }
+
     const campaign = await repositories.campaigns.findById(application.campaignId)
     await auditService.record(actor, {
       action: 'STATUS_CHANGE',
@@ -809,6 +828,8 @@ export const applicationService = {
       beneficiaryDocuments,
       fraudAlerts,
       verifications,
+      verificationCase,
+      eligibilityAssessments,
       auditPage,
     ] = await Promise.all([
       repositories.beneficiaries.findById(application.beneficiaryId),
@@ -821,8 +842,11 @@ export const applicationService = {
       repositories.documents.findByBeneficiaryId(application.beneficiaryId),
       repositories.fraudAlerts.findByBeneficiaryId(application.beneficiaryId),
       repositories.verifications.findAll(),
+      repositories.verificationCases.findByApplicationId(application.id),
+      repositories.eligibilityAssessments.findByApplicationId(application.id),
       repositories.auditLogs.findMany({ page: 1, pageSize: 500, entityType: 'Application' }),
     ])
+    const eligibilityAssessment = eligibilityAssessments[0] ?? null
 
     const documents = appDocuments.length > 0 ? appDocuments : beneficiaryDocuments
     const duplicate = detectDuplicateSummary(buildDuplicateSubjectFromApplication(application), {
@@ -955,6 +979,8 @@ export const applicationService = {
       eligibility,
       activity: activity.slice(0, 100),
       allowedTransitions: getPermittedApplicationTransitions(actor.role, application.status),
+      verificationCase,
+      eligibilityAssessment,
     }
   },
 

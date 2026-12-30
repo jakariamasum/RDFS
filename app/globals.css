@@ -174,3 +174,57 @@
     background-color: color-mix(in oklch, var(--primary) 22%, transparent);
   }
 }
+
+/* Printable report layouts — fixed light palette so dark-mode sessions still print legibly. */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    background: white !important;
+    color-scheme: light;
+  }
+
+  .report-print-sheet {
+    color-scheme: light;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.2 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.2 0 0);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.2 0 0);
+    --muted: oklch(0.965 0 0);
+    --muted-foreground: oklch(0.45 0 0);
+    --border: oklch(0.82 0 0);
+    --primary: oklch(0.32 0.05 258);
+    --primary-foreground: oklch(1 0 0);
+    --success: oklch(0.42 0.1 162);
+    --warning: oklch(0.55 0.12 70);
+    --destructive: oklch(0.5 0.16 27);
+    --info: oklch(0.45 0.1 240);
+  }
+
+  .report-print-sheet table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .report-print-sheet thead {
+    display: table-header-group;
+  }
+
+  .report-print-sheet tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .report-print-sheet th,
+  .report-print-sheet td {
+    word-break: break-word;
+  }
+}

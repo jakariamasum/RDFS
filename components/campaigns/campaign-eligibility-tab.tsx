@@ -93,6 +93,52 @@ export function CampaignEligibilityTab({ data }: { data: CampaignDetailData }) {
                 />
               </div>
             </div>
+            <div className="rounded-lg border border-border bg-muted/30 px-3.5 py-3">
+              <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                Affected-area residence
+              </p>
+              <div className="mt-1.5">
+                <StatusBadge
+                  label={rules.requireAffectedArea ? 'Required' : 'Not required'}
+                  tone={rules.requireAffectedArea ? 'success' : 'neutral'}
+                />
+              </div>
+            </div>
+            <div className="rounded-lg border border-border bg-muted/30 px-3.5 py-3">
+              <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                Verified application
+              </p>
+              <div className="mt-1.5">
+                <StatusBadge
+                  label={rules.requireVerifiedApplication ? 'Required' : 'Not required'}
+                  tone={rules.requireVerifiedApplication ? 'success' : 'neutral'}
+                />
+              </div>
+            </div>
+            <div className="rounded-lg border border-border bg-muted/30 px-3.5 py-3">
+              <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                Required documents
+              </p>
+              <div className="mt-1.5">
+                <StatusBadge
+                  label={rules.requireRequiredDocuments ? 'ID & photo required' : 'Not enforced'}
+                  tone={rules.requireRequiredDocuments ? 'success' : 'neutral'}
+                  withDot={false}
+                />
+              </div>
+            </div>
+            <div className="rounded-lg border border-border bg-muted/30 px-3.5 py-3">
+              <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                Distribution restriction
+              </p>
+              <div className="mt-1.5">
+                <StatusBadge
+                  label={rules.requireNoConfirmedDuplicate ? 'No confirmed duplicates' : 'Not enforced'}
+                  tone={rules.requireNoConfirmedDuplicate ? 'warning' : 'neutral'}
+                  withDot={false}
+                />
+              </div>
+            </div>
           </div>
         </SectionPanel>
 

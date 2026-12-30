@@ -6,7 +6,9 @@ import { EmptyState } from '@/components/shared/empty-state'
 import { SectionPanel } from '@/components/shared/section-panel'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { DISTRIBUTION_STATUS_META, INVENTORY_UNIT_LABELS } from '@/lib/constants/labels'
+import Link from 'next/link'
+
+import { DISTRIBUTION_STATUS_META } from '@/lib/constants/labels'
 import type { CampaignDetailData } from '@/lib/types'
 import { formatBdt, formatDate, formatNumber } from '@/lib/utils/format'
 
@@ -23,9 +25,9 @@ function SummaryTile({ label, value }: { label: string; value: string }) {
 
 export function CampaignDistributionTab({ data }: { data: CampaignDetailData }) {
   const { campaign, distributions } = data
-  const delivered = distributions.filter((row) => row.status === 'DELIVERED')
-  const pending = distributions.filter(
-    (row) => row.status === 'PLANNED' || row.status === 'IN_TRANSIT',
+  const delivered = distributions.filter((row) => row.status === 'COMPLETED')
+  const pending = distributions.filter((row) =>
+    ['PENDING', 'CONFIRMED', 'REQUIRES_REVIEW'].includes(row.status),
   )
   const deliveredHouseholds = new Set(delivered.map((row) => row.beneficiaryId)).size
   const deliveredValue = delivered.reduce((total, row) => total + row.valueBdt, 0)
@@ -76,7 +78,15 @@ export function CampaignDistributionTab({ data }: { data: CampaignDetailData }) 
 
       <SectionPanel
         title="Distribution records"
-        description="Relief items delivered or scheduled for households in this campaign."
+        description="Relief packages handed over or scheduled for households in this campaign."
+        action={
+          <Link
+            href="/distribution/history"
+            className="inline-flex shrink-0 items-center gap-1 rounded-sm text-xs font-medium text-primary transition-colors hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            Distribution history
+          </Link>
+        }
         bodyClassName="px-0 pb-0 pt-2"
       >
         {distributions.length === 0 ? (
@@ -95,13 +105,13 @@ export function CampaignDistributionTab({ data }: { data: CampaignDetailData }) 
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="min-w-[170px] pl-5">Distribution</TableHead>
+                  <TableHead className="min-w-[200px] pl-5">Distribution</TableHead>
                   <TableHead className="min-w-[170px]">Household</TableHead>
-                  <TableHead>Quantity</TableHead>
+                  <TableHead>Items</TableHead>
                   <TableHead>Value</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="min-w-[110px]">Scheduled</TableHead>
-                  <TableHead className="min-w-[110px]">Delivered</TableHead>
+                  <TableHead className="min-w-[120px]">Handover date</TableHead>
+                  <TableHead className="min-w-[110px]">Completed</TableHead>
                   <TableHead className="min-w-[140px] pr-5">Officer</TableHead>
                 </TableRow>
               </TableHeader>
@@ -111,8 +121,13 @@ export function CampaignDistributionTab({ data }: { data: CampaignDetailData }) 
                   return (
                     <TableRow key={row.id}>
                       <TableCell className="align-top whitespace-normal pl-5">
-                        <p className="font-mono text-xs text-foreground">{row.code}</p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">{row.itemName}</p>
+                        <Link
+                          href={`/distribution/${row.id}`}
+                          className="font-mono text-xs text-foreground hover:text-primary hover:underline"
+                        >
+                          {row.code}
+                        </Link>
+                        <p className="mt-0.5 text-xs text-muted-foreground">{row.packageName}</p>
                       </TableCell>
                       <TableCell className="align-top whitespace-normal">
                         <p className="text-sm text-foreground">{row.beneficiaryName}</p>
@@ -121,7 +136,8 @@ export function CampaignDistributionTab({ data }: { data: CampaignDetailData }) 
                         </p>
                       </TableCell>
                       <TableCell className="align-top text-sm whitespace-nowrap text-foreground tabular-nums">
-                        {formatNumber(row.quantity)} {INVENTORY_UNIT_LABELS[row.unit]}
+                        {row.itemCount} line{row.itemCount === 1 ? '' : 's'} ·{' '}
+                        {formatNumber(row.totalQuantity)} units
                       </TableCell>
                       <TableCell className="align-top text-sm whitespace-nowrap text-foreground tabular-nums">
                         {formatBdt(row.valueBdt)}

@@ -31,6 +31,10 @@ export const DEFAULT_CAMPAIGN_ELIGIBILITY_RULES: CampaignEligibilityRules = {
   excludeOpenFraudAlerts: true,
   minHouseholdSize: 1,
   maxHouseholdSize: 12,
+  requireAffectedArea: true,
+  requireVerifiedApplication: true,
+  requireRequiredDocuments: true,
+  requireNoConfirmedDuplicate: true,
 }
 
 export function isCampaignClosed(status: CampaignStatus): boolean {

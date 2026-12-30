@@ -24,6 +24,10 @@ export const eligibilityRulesFormSchema = z
     requireVerifiedHousehold: z.boolean(),
     requireApprovedApplication: z.boolean(),
     excludeOpenFraudAlerts: z.boolean(),
+    requireAffectedArea: z.boolean(),
+    requireVerifiedApplication: z.boolean(),
+    requireRequiredDocuments: z.boolean(),
+    requireNoConfirmedDuplicate: z.boolean(),
     minHouseholdSize: z
       .number('Enter the minimum household size')
       .int('Enter a whole number')

@@ -2,7 +2,7 @@ import { Truck } from 'lucide-react'
 
 import { SectionPanel, SectionPanelLink } from '@/components/shared/section-panel'
 import { StatusBadge } from '@/components/shared/status-badge'
-import { DISTRIBUTION_STATUS_META, INVENTORY_UNIT_LABELS } from '@/lib/constants/labels'
+import { DISTRIBUTION_STATUS_META } from '@/lib/constants/labels'
 import type { OfficerDistributionRow } from '@/lib/types'
 import { formatNumber, formatRelativeTime } from '@/lib/utils/format'
 
@@ -43,16 +43,17 @@ export function DistributionActivitiesPanel({
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-foreground">
                     {row.beneficiaryName}
-                    <span className="font-normal text-muted-foreground"> · {row.itemName}</span>
+                    <span className="font-normal text-muted-foreground"> · {row.packageName}</span>
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {formatNumber(row.quantity)} {INVENTORY_UNIT_LABELS[row.unit]} ·{' '}
+                    {row.itemCount} item line{row.itemCount === 1 ? '' : 's'} ·{' '}
+                    {formatNumber(row.totalQuantity)} units ·{' '}
                     <span className="font-mono text-[11px]">{row.code}</span>
                   </p>
                   <p className="mt-0.5 text-[11px] text-muted-foreground text-pretty">
                     {row.campaignTitle} ·{' '}
                     {row.deliveredAt
-                      ? `Delivered ${formatRelativeTime(row.deliveredAt)}`
+                      ? `Completed ${formatRelativeTime(row.deliveredAt)}`
                       : `Scheduled ${formatRelativeTime(row.scheduledAt)}`}
                   </p>
                 </div>

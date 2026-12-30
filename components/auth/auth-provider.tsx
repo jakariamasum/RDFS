@@ -19,7 +19,7 @@ interface AuthContextValue {
   signIn: (email: string, password: string) => Promise<User>
   signOut: () => Promise<void>
   switchDemoAccount: (email: string) => Promise<User>
-  resetDemoData: () => Promise<void>
+  resetDemoData: (mode?: 'all' | 'seed') => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -133,10 +133,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [user, clearQueryCache],
   )
 
-  const resetDemoData = useCallback(async () => {
+  const resetDemoData = useCallback(async (mode: 'all' | 'seed' = 'all') => {
     if (!user) return
-    await demoService.resetDemoData({ id: user.id, name: user.name, role: user.role })
-    // Seed data is rebuilt with fresh identifiers, so re-establish the session for the same demo account.
+    const actor = { id: user.id, name: user.name, role: user.role }
+    if (mode === 'seed') {
+      await demoService.restoreSeedData(actor)
+    } else {
+      await demoService.resetDemoData(actor)
+    }
+    // The reset clears browser storage (including the session); re-establish the session for the same demo account.
     const refreshed = await authService.signIn(user.email, DEMO_PASSWORD)
     const nextSession: StoredSession = {
       userId: refreshed.id,
