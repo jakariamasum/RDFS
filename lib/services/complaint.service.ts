@@ -58,6 +58,7 @@ import {
 } from '@/lib/types'
 import { generateId } from '@/lib/utils/id'
 import { auditService, type Actor } from './audit.service'
+import { fraudService } from './fraud.service'
 import { can, requirePermission } from './authorization'
 import { ServiceError } from './errors'
 import { dispatchNotification, dispatchNotificationToUsers } from './notification.service'
@@ -745,6 +746,7 @@ export const complaintService = {
       severity: 'INFO',
     })
     await notifyAdminsOfNewComplaint(created, beneficiary)
+    await fraudService.evaluateBusinessEvent()
 
     return created
   },

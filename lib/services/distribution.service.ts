@@ -73,10 +73,12 @@ import { DISTRIBUTION_STATUSES } from '@/lib/types'
 import { formatBdt, formatNumber } from '@/lib/utils/format'
 import { generateId } from '@/lib/utils/id'
 import type { Actor } from './audit.service'
+import { fraudService } from './fraud.service'
 import { dispatchNotification } from './notification.service'
 import { requirePermission } from './authorization'
 import { PermissionError, ServiceError } from './errors'
 import { calculateAvailableQuantity, calculateUsableQuantity } from './stock-calculations'
+import { notifyLowStockTransition } from './inventory.service'
 
 /* -------------------------------------------------------------------------- */
 /*                                  Helpers                                   */
@@ -1895,6 +1897,21 @@ export const distributionService = {
       severity: 'SUCCESS',
       source: 'distribution:completed',
     })
+
+    const affectedItemIds = [...new Set(completed.items.map((line) => line.inventoryItemId))]
+    await Promise.all(affectedItemIds.map(async (itemId) => {
+      const previousItem = ref.inventory.find((item) => item.id === itemId)
+      const updatedItem = await repositories.inventory.findById(itemId)
+      if (previousItem && updatedItem) {
+        await notifyLowStockTransition(
+          calculateAvailableQuantity(previousItem),
+          calculateAvailableQuantity(updatedItem),
+          updatedItem,
+          actor,
+        )
+      }
+    }))
+    await fraudService.evaluateBusinessEvent()
 
     return completed
   },

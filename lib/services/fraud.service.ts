@@ -54,7 +54,7 @@ import {
 } from '@/lib/types'
 import { generateId } from '@/lib/utils/id'
 import { auditService, type Actor } from './audit.service'
-import { dispatchNotification } from './notification.service'
+import { dispatchNotification, dispatchNotificationToUsers } from './notification.service'
 import { requirePermission } from './authorization'
 import { ServiceError } from './errors'
 import { evaluateFraudRule, type FraudDataset } from './fraud-engine'
@@ -73,6 +73,12 @@ const STATUS_ORDER: Record<FraudAlertStatus, number> = {
 }
 const ACTIVE_STATUSES: FraudAlertStatus[] = ['OPEN', 'UNDER_INVESTIGATION']
 const DAY_MS = 86_400_000
+const BUSINESS_EVENT_EVALUATION_TOKEN = Symbol('business-event-evaluation')
+const BUSINESS_EVENT_ACTOR: Actor = {
+  id: 'system:reliefcare-workflow' as UUID,
+  name: 'ReliefCare workflow',
+  role: 'ADMIN',
+}
 
 function normalize(value: string | null | undefined): string {
   return (value ?? '').toLowerCase().trim()
@@ -760,8 +766,10 @@ export const fraudService = {
    * Findings are deduplicated against existing alerts by rule + subject key so
    * repeated runs never duplicate the same alert.
    */
-  async runEvaluation(actor: Actor): Promise<FraudEvaluationResult> {
-    requirePermission(actor, 'fraud.manage', 'run fraud rule evaluations')
+  async runEvaluation(actor: Actor, evaluationToken?: symbol): Promise<FraudEvaluationResult> {
+    if (evaluationToken !== BUSINESS_EVENT_EVALUATION_TOKEN) {
+      requirePermission(actor, 'fraud.manage', 'run fraud rule evaluations')
+    }
 
     const startedAt = Date.now()
     const runAt = new Date(startedAt).toISOString()
@@ -924,6 +932,19 @@ export const fraudService = {
 
     if (newAlertPayloads.length > 0) {
       await repositories.fraudAlerts.createMany(newAlertPayloads)
+      const administratorIds = users
+        .filter((user) => user.isActive && user.role === 'ADMIN')
+        .map((user) => user.id)
+      if (administratorIds.length > 0) {
+        await dispatchNotificationToUsers(administratorIds, {
+          category: 'SYSTEM',
+          title: `${newAlertPayloads.length} new fraud alert${newAlertPayloads.length === 1 ? '' : 's'}`,
+          message: newAlertPayloads.slice(0, 3).map((alert) => `${alert.code}: ${alert.summary}`).join(' · '),
+          severity: 'WARNING',
+          href: '/fraud-monitoring/alerts',
+          source: `fraud:evaluation:${runAt}`,
+        })
+      }
     }
 
     const durationMs = Math.max(1, Date.now() - startedAt)
@@ -944,6 +965,10 @@ export const fraudService = {
       newAlerts: newAlertPayloads.length,
       results,
     }
+  },
+
+  async evaluateBusinessEvent(): Promise<FraudEvaluationResult> {
+    return fraudService.runEvaluation(BUSINESS_EVENT_ACTOR, BUSINESS_EVENT_EVALUATION_TOKEN)
   },
 
   async assignInvestigator(actor: Actor, alertId: UUID, investigatorId: UUID): Promise<FraudAlert> {
